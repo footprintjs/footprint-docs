@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+The first version on npm. The code is the same as in 0.1.0.
+
 ## 0.1.0
 
 The first version. It was a part of the footprintjs website before.
