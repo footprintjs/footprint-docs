@@ -1,0 +1,28 @@
+---
+/** One name of the library: what it does, and each of its options. All of it comes from the comments and the types of the code. The site gives it a look. */
+import type { Card, Option } from 'footprint-docs';
+import { breakable, marked } from 'footprint-docs';
+interface Props { card: Card }
+const { name, line, href, door, first, more, others } = Astro.props.card;
+const groups: readonly [open: boolean, options: readonly Option[]][] = [[true, first], [false, more]];
+---
+
+<section class="card">
+  <h3><a {href} set:html={breakable(name)} /></h3>
+  <p set:html={marked(line)} />
+  {groups.map(([open, options]) => {
+    const list = options.length > 0 && (
+      <dl>
+        {options.map(({ name, type, needed, line, href }) => (
+          <div>
+            <dt><a {href}>{name}</a> {type && <i>{type}</i>} {needed && <b>needed</b>}</dt>
+            <dd set:html={marked(line)} />
+          </div>
+        ))}
+      </dl>
+    );
+    return open || !list ? list : <details><summary>{options.length === 1 ? 'One more option' : `${options.length} more options`}</summary>{list}</details>;
+  })}
+  {others && <p class="small"><a href={others}>All of its options</a></p>}
+  {door && <p class="small">From <code>{door}</code></p>}
+</section>

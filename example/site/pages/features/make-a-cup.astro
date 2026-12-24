@@ -1,0 +1,11 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { cardOf } from 'footprint-docs';
+import Card from 'footprint-docs/starlight/Card.astro';
+import { MAKE_A_CUP, reference } from '../../reference.ts';
+---
+
+<StarlightPage frontmatter={{ title: 'Make a cup' }}>
+  <p>From dry leaves to a warm cup.</p>
+  {MAKE_A_CUP.api.map((one) => <Card card={cardOf(one, reference())} />)}
+</StarlightPage>

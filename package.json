@@ -1,0 +1,87 @@
+{
+  "name": "footprint-docs",
+  "version": "0.1.0",
+  "description": "API docs that look like the rest of your site: TypeDoc reads the code, and this makes a page for every name, a card with the options of each call, and the same as plain text for an AI.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Sanjay Krishna Anbalagan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/footprintjs/footprint-docs.git"
+  },
+  "homepage": "https://github.com/footprintjs/footprint-docs#readme",
+  "bugs": "https://github.com/footprintjs/footprint-docs/issues",
+  "keywords": [
+    "typedoc",
+    "api-reference",
+    "documentation",
+    "docs",
+    "astro",
+    "starlight",
+    "markdown",
+    "llms-txt",
+    "withastro",
+    "footprintjs"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./starlight": {
+      "types": "./dist/starlight/index.d.ts",
+      "default": "./dist/starlight/index.js"
+    },
+    "./starlight/menu": {
+      "types": "./dist/starlight/menu.d.ts",
+      "default": "./dist/starlight/menu.js"
+    },
+    "./starlight/Card.astro": "./dist/starlight/Card.astro",
+    "./reference.css": "./reference.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "reference.css",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "types": "tsc --noEmit -p tsconfig.json",
+    "check": "npm run types && npm test && npm run build",
+    "prepack": "npm run build",
+    "example": "npm run build && node scripts/example.mjs"
+  },
+  "dependencies": {
+    "hast-util-from-html": "^2.0.3"
+  },
+  "peerDependencies": {
+    "@astrojs/starlight": "^0.42.5",
+    "astro": "^7.4.7"
+  },
+  "peerDependenciesMeta": {
+    "@astrojs/starlight": {
+      "optional": true
+    },
+    "astro": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@astrojs/markdown-satteri": "^0.5.1",
+    "@astrojs/starlight": "^0.42.11",
+    "@types/node": "^22.20.8",
+    "astro": "^7.5.3",
+    "footprintjs": "^16.0.0",
+    "foottrace": "^4.6.2",
+    "typedoc": "^0.28.20",
+    "typescript": "~5.9.3"
+  }
+}
