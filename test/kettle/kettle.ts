@@ -81,3 +81,28 @@ export function close(options: LidOptions): void { void options; }
 export function boil(options: KettleOptions | undefined, end: { stop(): void; at: number } | { stop: boolean }): void { void options; void end; }
 /** A letter that says its own name. */
 export function nest<T extends readonly T[]>(all: T): void { void all; }
+
+/** It names itself. */
+export type Leaf = string | Leaf[];
+/** Two that name each other. */
+export type Black = 'black' | Green[];
+export type Green = 'green' | Black[];
+/** Leaves in leaves. */
+export function stir(leaf: Leaf, ...teas: Black[]): void { void leaf; void teas; }
+/** Its fields have the type of a field of a letter, and one has the name of the field that it is about. */
+export interface Lid<T extends KettleOptions, U extends T, V> {
+  size: 'big';
+  label: T['label'];
+  first: T['size'];
+  second: U['size'];
+  third: V[keyof V];
+}
+/** Two names with a letter T, and they are not the same one. */
+export type Cup<T> = T | number;
+export function sip<T extends 'tea'>(much: Cup<T[]>): void { void much; }
+/** The same in a class. */
+export class Spout<E extends KettleOptions> {
+  size?: E['size'];
+  /** Tells how much. */
+  flow(size: E['size']): void { void size; }
+}

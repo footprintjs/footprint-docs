@@ -14,6 +14,14 @@ export async function shown(source) {
   walk(fromHtml((await processor.render(source)).code, { fragment: true }));
   return { elements, words: words.join('') };
 }
+/** The lists and the quotes around the first element with this name. */
+export async function around(source, name) {
+  const find = (one, outside) => {
+    if (one.tagName === name) return outside.join(' ');
+    for (const child of one.children ?? []) { const found = find(child, /^(?:ul|ol|li|blockquote)$/.test(one.tagName) ? [...outside, one.tagName] : outside); if (found !== undefined) return found; }
+  };
+  return find(fromHtml((await processor.render(source)).code, { fragment: true }), []) ?? 'none';
+}
 /** The parts of a comment, as TypeDoc gives them. */
 export const text = (value) => ({ kind: 'text', text: value });
 export const code = (value) => ({ kind: 'code', text: value });

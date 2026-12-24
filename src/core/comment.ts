@@ -26,7 +26,10 @@ function withBlock(said: string, { code, language }: { code: string; language?: 
     .map((one) => (quotes ? one.replace(new RegExp(`^(?:[ \\t]*>){1,${quotes}} ?`), '') : one).replace(far, ''))
     .map((one) => (one.trim() ? before + one : before.trimEnd())).join('\n');
   const words = inside.at(-1)!.trimEnd();
-  const own = isNew ? [...all.slice(0, -1), quote + words + ' '.repeat(Math.max(0, column - words.length))].join('\n') : `${said}\n${before}`;
+  // The block goes on a line of its own. When only - or = stay behind, they would make a heading of the words above them. Far to the right they are code.
+  const isUnderline = /^ *(?:-+|=+)$/.test(words) && words.search(/\S/) - column < 4;
+  const ended = isUnderline ? said.replace(/(?=(?:-+|=+)[ \t]*$)/, '\\') : said;
+  const own = isNew ? [...all.slice(0, -1), quote + words + ' '.repeat(Math.max(0, column - words.length))].join('\n') : `${ended}\n${before}`;
   return { said: own + fenced(lines, language, before), before };
 }
 

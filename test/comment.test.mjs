@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { after, firstSentence, markdown, opening } from '../src/core/comment.ts';
 import { stranger } from '../src/starlight/guard.ts';
-import { code, link, processor, shown, text } from './shown.mjs';
+import { around, code, link, processor, shown, text } from './shown.mjs';
 
 test('a comment cannot put anything on the page but words, code and links to pages', async () => {
   const run = 'javascript:alert(1)';
@@ -137,6 +137,9 @@ test('a block of code is a block wherever it stands, and what comes after it is 
     ...['', 'word', '- x', '-', '- ', '-   x', '-     x', '   - x', '1. x', '2. x', '10. x', '- x\n  - y', '- x\n    - y', '1. x\n   - y\n     - z', '* x\n1. y', '- - -', '- x\n- - -'],
     // In the middle of a paragraph not every mark begins a list.
     ...['word\n- x', 'word\n2. x', 'word\n*', 'word\n    - x', 'word\n    *', 'word\n\n    *', '- x\nword', '- x\n\nword', '- x\n\n  y', '> x', '> - x', '>     - x', '- > x', '> > x'],
+    // The block is all that the item has. And marks that are no list and no heading of the line of words above them.
+    ...['> word\n> - ', '> word\n> -', 'word\n--', 'word\n---', 'word\n=', '- x\n  =', '- x\n  - y\n    ='],
+    ...['', 'word\n', '- x\n', '- x\n  '].flatMap((line) => ['- ', '1. ', '10. ', '-', '10.', '- - ', '- 10. ', '- 10.', '1. - ', '10. 1. '].map((marks) => line + marks)),
   ];
   const block = '```ts\n<b>x</b>\n\n  <b>y</b>\n```';
   for (const start of before)
@@ -146,24 +149,54 @@ test('a block of code is a block wherever it stands, and what comes after it is 
           const space = quote + ' '.repeat(far);
           const { elements, words } = await shown(markdown([text(`A.\n\n${start}${between}${space}`), code(block.replaceAll('\n', `\n${space}`)), text('\n\nThe end.')], () => undefined));
           const name = JSON.stringify([start, between, space]);
-          assert.ok(elements.includes('pre') && !elements.includes('b') && /<b>x<\/b>\n[^\n]*\n[ >]*<b>y<\/b>\n\s*The end\./.test(words.replace(/\n\n+(?=The)/, '\n')), `${name}: ${words}`);
+          assert.ok(elements.includes('pre') && !elements.some((one) => /^(?:b|h\d)$/.test(one)) && /<b>x<\/b>\n[^\n]*\n[ >]*<b>y<\/b>\n\s*The end\./.test(words.replace(/\n\n+(?=The)/, '\n')), `${name}: ${words}`);
         }
 });
 
 test('a block of code stays in the item or in the quote that it is in, and its lines keep their distance to each other', () => {
-  for (const [start, far, expected] of [
+  for (const [start, far, expected, space = ' '.repeat(far)] of [
     ['- x\n', 6, '- x\n  ```\n  a\n    b\n  ```'],
     ['- x\nword\n', 2, '- x\nword\n  ```\n  a\n    b\n  ```'],
     ['word\n\n2. x\n', 3, 'word\n\n2. x\n   ```\n   a\n     b\n   ```'],
     ['word\n\n    far\n2. x\n', 3, 'word\n\n    far\n2. x\n   ```\n   a\n     b\n   ```'],
+    // The item begins with it, right under a line of words, which may not become a heading.
+    ['Options:\n- ', 2, 'Options:\n- ```\n  a\n    b\n  ```', ''],
+    ['Options:\n1. ', 3, 'Options:\n1. ```\n   a\n     b\n   ```', ''],
+    // Under a line of words only 1. begins a list with numbers, also behind another mark.
+    ['Options:\n- 10. ', 6, 'Options:\n- 10. \n  ```\n  a\n    b\n  ```', ''],
+    ['- x\n- 10. ', 6, '- x\n- 10. ```\n      a\n        b\n      ```', ''],
+    ['Options:\n* \n', 2, 'Options:\n* \n```\na\n  b\n```'],
+    ['- \n', 2, '- \n  ```\n  a\n    b\n  ```'],
+    // An item without words ends at an empty line, and one that has some in its next line does not.
+    ['10. \n\n', 4, '10. \n\n```\na\n  b\n```'],
+    ['- \n  x\n\n', 2, '- \n  x\n\n  ```\n  a\n    b\n  ```'],
+    // What stays behind is no line under a heading. In code it is what it was.
+    ['Options:\n=', 0, 'Options:\n\\=\n```\na\n  b\n```'],
+    ['word\n\n    =', 4, 'word\n\n    =\n```\na\n  b\n```', ''],
     // These are no items of a list, so it is in none.
     ['word\n10. x\n', 4, 'word\n10. x\n```\na\n  b\n```'],
     ['- x\n', 1, '- x\n```\na\n  b\n```'],
   ])
-    assert.equal(markdown([text(`A.\n\n${start}${' '.repeat(far)}`), code(['```', 'a', '  b', '```'].join(`\n${' '.repeat(far)}`))], () => undefined), `A.\n\n${expected}`);
+    assert.equal(markdown([text(`A.\n\n${start}${space}`), code(['```', 'a', '  b', '```'].join(`\n${' '.repeat(far)}`))], () => undefined), `A.\n\n${expected}`);
   const quote = (...more) => markdown([text(`A.\n\n${more[0]}> `), code(['```', 'a', '```'].join(`\n${more[1] ?? ''}> `))], () => undefined);
   assert.equal(quote('word\n\n    ', '    '), 'A.\n\nword\n\n> ```\n> a\n> ```');
   assert.equal(quote('- x\n\n    ', '    '), 'A.\n\n- x\n\n    > ```\n    > a\n    > ```');
+});
+
+test('a block of code is in the same item of a list as anything else that stands there', async () => {
+  const lists = ['- ', '1. ', '10. ', '- - ', '- 10. ', '1. - '];
+  for (const line of ['', 'word\n', '- x\n', '- x\n\n  '])
+    for (const marks of lists)
+      for (const words of ['', 'y'])
+        for (const between of words ? ['\n', '\n\n'] : ['', '\n', '\n\n'])
+          for (const far of between ? [0, 2, 3, 4, 6] : [0]) {
+            const start = `A.\n\n${line}${marks}${words}${between}${' '.repeat(far)}`;
+            // A heading begins a block of its own too. So far to the right, or in the middle of the words, it is none, and says nothing.
+            const expected = await around(`${start}# B`, 'h1');
+            // An empty item right under another one is words here: see `tame()`.
+            if (expected === 'none' || (line === '- x\n' && marks === '- ' && !words && between === '\n\n')) continue;
+            assert.equal(await around(markdown([text(start), code('```\nB\n```')], () => undefined), 'pre'), expected, JSON.stringify(start));
+          }
 });
 
 test('what Markdown would make of the words by itself, and nobody meant', async () => {

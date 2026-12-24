@@ -182,3 +182,19 @@ test('a line of a comment is text, and only its code is code', () => {
   assert.equal(breakable('.addSubFlowChart()'), '.<wbr>add<wbr>Sub<wbr>Flow<wbr>Chart()');
   assert.equal(breakable('a<b'), 'a&lt;b');
 });
+
+test('a type that names itself has an end', () => {
+  assert.equal(said('stir()')[2], "leaf: string or list of Leaf, needed; ...teas: list of 'black' or list of 'green' or list of Black");
+  assert.equal(said('Leaf')[0], 'Leaf');
+  // TypeScript allows no field that names itself, but TypeDoc also reads code with mistakes.
+  const loop = { id: 1, name: 'Loop', kind: 256, children: [{ id: 2, name: 'a', kind: 1024 }] };
+  const own = { type: 'indexedAccess', objectType: { type: 'reference', name: 'Loop', target: 1 }, indexType: { type: 'literal', value: 'a' } };
+  loop.children[0].type = { type: 'array', elementType: own };
+  assert.equal(words(own, { place: () => ({ entry: { node: loop } }) }), 'list of object');
+});
+
+test('a field of a type parameter is the one of what it extends', () => {
+  assert.equal(said('Lid')[2], 'first: number, needed; label: string, needed; second: any value, needed; size: \'big\', needed; third: any value, needed');
+  assert.equal(said('Spout.flow()')[2], 'size: number, needed');
+  assert.equal(said('sip()')[2], 'much: any value or number, needed');
+});

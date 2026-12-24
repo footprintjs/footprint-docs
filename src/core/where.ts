@@ -19,26 +19,37 @@ export function inList(text: string) {
 export function blockAt(text: string): { column: number; isNew: boolean } {
   /** Where the words of each open item begin. */
   let items: number[] = [];
-  let [isInWords, isNew] = [false, true];
+  let [isInWords, isNew, isEmpty] = [false, true, false];
   const lines = text.split('\n');
   lines.forEach((line, i) => {
     const isLast = i === lines.length - 1;
     let at = line.search(/\S|$/);
     isNew = isLast;
-    if (at === line.length) { isInWords = false; if (isLast) items = items.filter((column) => column <= at); return; }
+    if (at === line.length) {
+      // An item without words ends at an empty line. The last line is not empty: the block stands on it.
+      if (isLast) items = items.filter((column) => column <= at);
+      else if (isEmpty) items = items.slice(0, -1);
+      [isInWords, isEmpty] = [false, false];
+      return;
+    }
+    isEmpty = false;
     const open = items.filter((column) => column <= at);
     const now = [...open];
+    const isInParagraph = isInWords && open.length === items.length;
     for (let rest = line.slice(at); ; rest = line.slice(at)) {
       const [all, mark, space] = /^([-*+]|\d{1,9}[.)])( +|$)/.exec(rest) ?? [];
       const words = all === undefined ? '' : rest.slice(all.length);
-      // `- - -` is a line across the page. And in the middle of a paragraph only some marks begin a list.
-      if (mark === undefined || at - (now.at(-1) ?? 0) > 3 || /^([-*])(?: *\1){2,} *$/.test(rest) || (isInWords && now.length === items.length && !(words && /^(?:[-*+]|1[.)])$/.test(mark)))) {
+      // The last item may have nothing but the block, which comes right behind the text.
+      const hasWords = !!words || isLast;
+      // `- - -` is a line across the page. And in the middle of a paragraph only some marks begin a list, also right behind each other.
+      if (mark === undefined || at - (now.at(-1) ?? 0) > 3 || /^([-*])(?: *\1){2,} *$/.test(rest) || (isInParagraph && !(hasWords && /^(?:[-*+]|1[.)])$/.test(mark)))) {
         if (rest.trim()) isNew = false;
         break;
       }
       at += mark.length + (words || isLast ? (space!.length > 4 ? 1 : Math.max(1, space!.length)) : 1);
       now.push(at);
-      if (!words || space!.length > 4) { if (words) isNew = false; break; }
+      isEmpty = !words;
+      if (isEmpty || space!.length > 4) { if (words) isNew = false; break; }
     }
     // A line that goes on with the words of an item may stand anywhere.
     if (now.length > open.length || !isInWords) items = now;
