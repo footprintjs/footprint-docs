@@ -1,28 +1,32 @@
 /** A comment of the code as Markdown. */
 import { codeOf, fenced, inTicks } from './code.ts';
 import { exactly } from './exactly.ts';
-import { isLetter, isSafe, label, letters, noAddress, START, tame } from './letters.ts';
+import { bold, isLetter, isSafe, label, letters, noAddress, START, tame, TITLE } from './letters.ts';
 import type { Comment, Foreign, Part } from './typedoc.ts';
-import { hiddenCode, inList, inTable } from './where.ts';
+import { blockAt, hiddenCode, inList, inTable } from './where.ts';
 
 const isCode = (text: string) => /^[\w$.()#[\]<>]+$/.test(text);
 /** A block of code begins on a line of its own, and stays in the list or the quote that it is in. */
 function withBlock(said: string, { code, language }: { code: string; language?: string }): { said: string; before: string } {
-  const line = said.slice(said.lastIndexOf('\n') + 1);
+  const all = said.split('\n');
+  const line = all.at(-1)!;
   const [start] = new RegExp(`^${START}`).exec(line)!;
   const quotes = start.split('>').length - 1;
-  // So far to the right it is no block and no quote, unless it is in a list.
-  const isFar = (quotes ? /^(?:\t| {4})/ : /\t| {4}/).test(start) && !inList(said);
-  const kept = !isFar ? start : quotes ? start.trimStart() : '';
-  const before = kept.replace(/[^\s>]/g, ' ');
-  const inside = (one: string) => {
-    if (quotes) return before + one.replace(new RegExp(`^(?:[ \\t]*>){1,${quotes}} ?`), '');
-    if (isFar) return one.replace(new RegExp(`^[ \\t]{0,${start.length}}`), '');
-    return !one.trim() || one.startsWith(before) ? one : before + one.trimStart();
-  };
-  // In a quote the last line may be only its mark, and then the marks of the end stood there.
-  const lines = code.replace(quotes ? /(?:^|\n)[ \t>]*$/ : /(?:^|\n)[ \t]*$/, '').split('\n').map(inside).join('\n');
-  const own = line === start ? said.slice(0, said.length - start.length) + kept : `${said}\n${before}`;
+  const marks = start.slice(0, start.lastIndexOf('>') + 1);
+  const isQuoted = new RegExp(`^(?:[^>]*>){${quotes || 1}} ?`);
+  // What stands in the quote is a text of its own.
+  const inside = quotes ? all.slice(all.findLastIndex((one) => !isQuoted.test(one)) + 1).map((one) => one.replace(isQuoted, '')) : all;
+  const { column, isNew } = blockAt(inside.join('\n'));
+  // So far to the right it is no quote, unless it is in a list.
+  const quote = quotes ? `${/^(?:\t| {4})/.test(marks) && !inList(said) ? marks.trimStart() : marks} ` : '';
+  const before = quote.replace(/[^\s>]/g, ' ') + ' '.repeat(column);
+  // The later lines stood as far to the right as the first one. The last one may be only the mark of a quote, and then the marks of the end stood there.
+  const far = new RegExp(`^[ \\t]{0,${Math.max(0, start.length - (quotes && marks.length + 1))}}`);
+  const lines = code.replace(quotes ? /(?:^|\n)[ \t>]*$/ : /(?:^|\n)[ \t]*$/, '').split('\n')
+    .map((one) => (quotes ? one.replace(new RegExp(`^(?:[ \\t]*>){1,${quotes}} ?`), '') : one).replace(far, ''))
+    .map((one) => (one.trim() ? before + one : before.trimEnd())).join('\n');
+  const words = inside.at(-1)!.trimEnd();
+  const own = isNew ? [...all.slice(0, -1), quote + words + ' '.repeat(Math.max(0, column - words.length))].join('\n') : `${said}\n${before}`;
   return { said: own + fenced(lines, language, before), before };
 }
 
@@ -72,13 +76,13 @@ export function markdown(parts: Part[], linkOf: (target: number | Foreign) => st
     at += part.text.length;
   }
   // Three of them at the very start of a page would begin its settings.
-  return said.trim().replace(/^(?:-{3,}|\+{3,})(?=[ \t]*(?:\n|$))/, (line) => (line.startsWith('-') ? '***' : `\\${line}`));
+  return bold(said).trim().replace(/^(?:-{3,}|\+{3,})(?=[ \t]*(?:\n|$))/, (line) => (line.startsWith('-') ? '***' : `\\${line}`));
 }
 
 /** The later lines of a comment may stand further to the right. The space that all of them share means nothing, and so does the space before the first word. */
 function level(all: Part[]): Part[] {
   // TypeDoc may cut the words of one line into two parts.
-  const joined = all.reduce<Part[]>((done, part) => { const last = done.at(-1); return last?.kind === 'text' && part.kind === 'text' ? [...done.slice(0, -1), { ...last, text: last.text + part.text }] : [...done, part]; }, []);
+  const joined = all.map((part) => ({ ...part, text: part.text.replaceAll(TITLE, '') })).reduce<Part[]>((done, part) => { const last = done.at(-1); return last?.kind === 'text' && part.kind === 'text' ? [...done.slice(0, -1), { ...last, text: last.text + part.text }] : [...done, part]; }, []);
   // A tab goes as far as the place where it stands lets it, and in a list that is another place.
   const parts = joined.map((part) => (part.kind === 'text' ? { ...part, text: part.text.replace(/(?<=\n)[ \t]+/g, (start) => [...start].reduce((done, one) => done + (one === '\t' ? ' '.repeat(4 - (done.length % 4)) : one), '')) } : part));
   if (parts[0]?.kind === 'text') parts[0] = { ...parts[0], text: parts[0].text.trimStart() };
@@ -95,6 +99,8 @@ export const isList = (said: string) => /^(?:[-*+]|\d{1,9}[.)]) /.test(said);
 /** `said` after a few words. A list or a block of code goes under them, because it needs a line of its own. */
 export const after = (words: string, said: string) => (words && (isList(said) || /^(?:`{3}|~{3}|[>|])/.test(said)) ? `${words.trimEnd()}\n\n${said}` : words + said);
 
+/** The end of the first words: an empty line, a list, a table or a block of code, which may stand in a list. */
+const FIRST = new RegExp(`\\n\\s*\\n|\\n(?=[-*|\`]{1,3}[ \\n\`])|(?:^|\\n)${START}(?:\`\`\`|~~~)`);
 /** An end of a sentence. A point in a piece of code is none, because the code is hidden when this looks. */
 const END = /(?<!\b(?:e\.g|i\.e|etc|vs|cf))[.!?](?=\s+[\p{Lu}`\u0000(]|$)/gu;
 
@@ -103,11 +109,12 @@ const END = /(?<!\b(?:e\.g|i\.e|etc|vs|cf))[.!?](?=\s+[\p{Lu}`\u0000(]|$)/gu;
  * after it those of the same paragraph while all of them together have no more than `most` letters. They keep code as code and have no links.
  */
 export function opening(comment: Comment | undefined, most: number, name = '', plain = false): string {
-  const text = markdown(summary(comment), () => undefined, plain).split(/\n\s*\n|\n(?=[-*|`]{1,3}[ \n`])|(?:^|\n)[ \t>]*(?:```|~~~)/)[0]!.replace(/\s+/g, ' ').trim();
+  const text = markdown(summary(comment), () => undefined, plain).split(FIRST)[0]!.replace(/\s+/g, ' ').trim();
   const hidden: string[] = [];
-  // A \` begins no code.
-  const open = text.replace(/\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g, (one) => `\u0000${hidden.push(one) - 1}\u0000`);
-  const shown = (one: string) => one.replace(/\u0000(\d+)\u0000/g, (_, i) => hidden[i]!);
+  const hide = (one: string) => `\u0000${hidden.push(one) - 1}\u0000`;
+  const shown = (one: string): string => one.replace(/\u0000(\d+)\u0000/g, (_, i) => shown(hidden[i]!));
+  // A \` begins no code. Bold words stay together too, because half of them would show their marks.
+  const open = text.replace(/\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g, hide).replace(/(\*\*|__)(?=\S).+?(?<=\S)\1/g, hide);
   const [first = text, ...longer] = [...open.matchAll(END)].map(({ index }) => shown(open.slice(0, index + 1)));
   const one = longer.filter(({ length }) => length <= most).at(-1) ?? first;
   const rest = one.replace(new RegExp(`^\`?${exactly(name)}(?:\\(\\))?\`?(?:\\(\\))?\\s+[—–-]\\s+`), '');

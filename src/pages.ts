@@ -1,8 +1,9 @@
 /** All pages of a reference: for a site as Markdown with a few elements of HTML, and for an AI as plain text. */
-import { marked } from './cards/marked.ts';
+import { letters, marked } from './cards/marked.ts';
 import { bare, firstSentence } from './core/comment.ts';
 import { doorPage, everything, named } from './core/door.ts';
 import { lineOf, pageOf } from './core/page.ts';
+import { KIND } from './core/typedoc.ts';
 import { link, toMarkdown } from './core/write.ts';
 import { countOf, type Reference } from './reference.ts';
 
@@ -18,10 +19,10 @@ export interface Page {
 
 function overview(reference: Reference): string {
   const { book, href, api, options, firstNames } = reference;
-  const card = (name: string, to: string, count: string, job: string, names = '') => `<li><a class="ref-door" href="${to}"><b>${marked(name)}</b></a>${count}<p>${marked(job)}</p>${names}</li>`;
+  const card = (name: string, to: string, count: string, job: string, names = '') => `<li><a class="ref-door" href="${to}"><b>${letters(name)}</b></a>${count}<p>${marked(job)}</p>${names}</li>`;
   const doors = options.doors.map(({ door: name, job }) => {
     const door = book.doors.find((one) => one.name === name)!;
-    const first = named(door, [...firstNames(name)]).slice(0, 4).map(({ title, entry }) => `<a href="${href(entry.at)}"><code>${marked(title)}</code></a>`);
+    const first = named(door, [...firstNames(name)]).slice(0, 4).map(({ title, entry }) => `<a href="${href(entry.at)}"><code>${letters(title)}</code></a>`);
     return card(name, href(door.at), ` <span class="ref-note">${countOf(door)} ${countOf(door) === 1 ? 'name' : 'names'}</span>`, job, `<p class="ref-first">${first.join(' ')}</p>`);
   });
   const others = (options.neighbours ?? []).map(({ name, job, href: to }) => card(name, to, '', job));
@@ -63,8 +64,10 @@ export const listOf = ({ book, jobOf, whole, api }: Reference): string => everyt
 /** The addresses that TypeDoc's own HTML had, each with the page that tells about the same thing now. For `moved` of the site. */
 export function typedocAddresses({ book, href }: Reference): [old: string, now: string][] {
   const file = (door: string) => door.replaceAll('/', '_');
+  // For a library with one door it wrote no module, and no name of one in front of a name.
+  const isOne = book.doors.length === 1 && book.doors[0]!.node.kind !== KIND.module;
   return [
-    ...book.doors.map(({ name, at }): [string, string] => [`modules/${file(name)}.html`, href(at)]),
-    ...book.entries.map(({ door, name, folder, at }): [string, string] => [`${folder}/${file(door)}.${name}.html`, href(at)]),
+    ...book.doors.map(({ name, at }): [string, string] => [isOne ? 'modules.html' : `modules/${file(name)}.html`, href(at)]),
+    ...book.entries.map(({ door, name, folder, at }): [string, string] => [`${folder}/${isOne ? '' : `${file(door)}.`}${name}.html`, href(at)]),
   ];
 }

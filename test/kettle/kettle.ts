@@ -46,3 +46,38 @@ export type Mode = (typeof Mode)[keyof typeof Mode];
 export const counter = 1;
 /** Another kind of thing with the letters of a class. */
 export function kettle(): Kettle { return new Kettle({ size: 1 }); }
+
+/** What a pot is made of: a kettle, and what it has besides. */
+export type PotOptions = KettleOptions & {
+  /** What it is closed with. */
+  lid: string;
+};
+/** It has no fields. */
+export type Size = 'small' | 'big';
+
+/** Some of the options are enough. */
+export function change(options: Partial<KettleOptions>): void { void options; }
+/** A label is enough. */
+export function find(kettle: string | KettleOptions): void { void kettle; }
+/** A name is enough here too. */
+export function look(where: string | { path: string }): void { void where; }
+/** One of two objects. */
+export function fill(by: { kind: 'tin'; tin: string } | { kind: 'bag'; bag: string }): void { void by; }
+/** It gives the options, and takes none. */
+export function each(tell: (options: KettleOptions) => void): void { void tell; }
+/** Its options have a letter. */
+export function keep<T extends KettleOptions>(options: T): T { return options; }
+/** Many at once, and nobody changes them. */
+export function all(kettles: readonly Readonly<KettleOptions>[]): void { void kettles; }
+/** All of a pot. */
+export function pot(options: PotOptions, size: Size): void { void options; void size; }
+/** It knows whose it is. */
+export function own(this: Kettle, to: number): void { void this; void to; }
+/** A part of a pot, and a part of a kettle. */
+export type LidOptions = Pick<PotOptions, 'lid'> & Omit<KettleOptions, 'label'>;
+/** It closes one. */
+export function close(options: LidOptions): void { void options; }
+/** It wants to hear about the options, also when there are none. Two of its objects know how to stop. */
+export function boil(options: KettleOptions | undefined, end: { stop(): void; at: number } | { stop: boolean }): void { void options; void end; }
+/** A letter that says its own name. */
+export function nest<T extends readonly T[]>(all: T): void { void all; }

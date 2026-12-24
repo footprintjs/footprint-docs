@@ -2,7 +2,9 @@
 const LETTERS: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
 /** `&copy;` is one letter already, also in HTML. */
 const safe = (text: string) => text.replace(/[<>]|&(?!(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);)/gi, (one) => LETTERS[one]!);
-const code = (text: string) => `<code>${text.replace(/[&<>]/g, (one) => LETTERS[one]!)}</code>`;
+/** A name, as the letters that it has: `__init__` is not bold. */
+export const letters = (text: string) => text.replace(/[&<>]/g, (one) => LETTERS[one]!);
+const code = (text: string) => `<code>${letters(text)}</code>`;
 
 /** A line of Markdown, as the cards have it. A link is only its words, because the whole card leads to one page. */
 export function marked(line: string): string {

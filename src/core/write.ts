@@ -47,7 +47,7 @@ export function toMarkdown(blocks: Block[], { rich }: { rich: boolean }): string
       case 'shape': return rich ? `<pre class="ref-shape" data-pagefind-ignore><code>${lines(block.words)}</code></pre>` : `\`\`\`ts\n${plain(block.words)}\n\`\`\``;
       case 'facts': return rich ? `<p class="ref-facts">${type(block.types)}${notes(block.notes)}</p>` : `${type(block.types)}${notes(block.notes)}`;
       case 'items': return block.items.map(item).join('\n');
-      case 'links': return `**${block.title}:**\n\n${block.links.map((one) => `- ${link(one, rich)}`).join('\n')}${block.more ? `\n- and ${block.more} more` : ''}`;
+      case 'links': return `**${given(block.title, rich)}:**\n\n${block.links.map((one) => `- ${link(one, rich)}`).join('\n')}${block.more ? `\n- and ${block.more} more` : ''}`;
       case 'source': return rich ? `<p class="ref-source">In the code: <a href="${safe(block.link.href)}">${letters(block.link.title)}</a></p>` : `In the code: ${link(block.link, rich)}`;
     }
   });

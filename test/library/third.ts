@@ -112,3 +112,47 @@ export function close(): void {}
  *     Map<string, number>
  */
 export type Right = string;
+
+/**
+ * Warms a pot.
+ *
+ * @param pot Which one.
+ */
+export function warm(pot: string): void;
+/**
+ * Warms many of them.
+ *
+ * @beta
+ * @deprecated One after the other is better.
+ * @param pot All of them.
+ */
+export function warm(pot: string[]): void;
+export function warm(pot: unknown): void {
+  void pot;
+}
+/**
+ * Cools it. It has words for each way, and one of them twice.
+ *
+ * @deprecated
+ */
+export function cool(pot: string): void;
+/** Cools it a little. */
+export function cool(pot: string, by: number): void;
+/**
+ * Cools it. It has words for each way, and one of them twice.
+ *
+ * @deprecated
+ */
+export function cool(pot: string, by: string): void;
+export function cool(pot: unknown, by?: unknown): void {
+  void pot;
+  void by;
+}
+/** **Never leave it. It gets hot.** Turn it off first. */
+export function leave(): void {}
+/**
+ * Nobody makes one like this any more.
+ *
+ * @deprecated
+ */
+export type Old = string;

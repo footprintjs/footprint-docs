@@ -1,7 +1,7 @@
 /** What the page of one name says, piece by piece. How a piece is written: write.ts. */
 import type { Book, Entry } from './book.ts';
 import { inTicks } from './code.ts';
-import { after, firstSentence } from './comment.ts';
+import { firstSentence } from './comment.ts';
 import { itemFinder, type Item } from './items.ts';
 import { anyName, calls, isInherited, members, outline, said } from './outline.ts';
 import { plain, print, type Doc, type Word } from './print.ts';
@@ -67,18 +67,13 @@ export function pageOf(entry: Entry, site: Site): Block[] {
   const blocks: Block[] = [];
   const tell = (...texts: string[]) => { for (const text of texts) blocks.push({ is: 'text', text }); };
   const list = (items: Item[]) => { if (items.length) blocks.push({ is: 'items', items }); };
-  /** What the comments say. When the ways to call it have different ones, each one has a number. */
-  function tellSummary(of: Node) {
-    const all = say.summaries(of);
-    tell(...all.map((one, i) => (all.length > 1 ? after(`**${i + 1}.** `, one) : one)));
-  }
   /** The tags that come at the end of a member. */
   const tellEnd = (of: Node) => tell(...say.tags(of, '@throws', '**Throws:** '), ...say.tags(of, '@example'));
 
   function method(of: Node) {
     const name = of.kind === KIND.constructor ? of.signatures![0]!.name.replace(/^new /, '') : of.name;
     blocks.push({ is: 'shape', words: stacked(calls(of).map((one) => words(write.signature(one, { name, flags: of.flags })))) });
-    tellSummary(of);
+    tell(...say.summaries(of));
     tell(...say.rest(of, { placed: PLACED }));
     list([...typeParameters(of), ...parameters(of).flatMap(({ item, more }) => [...(item.text ? [item] : []), ...more])]);
     tell(...say.tags(of, '@returns', '**Returns:** '));
@@ -97,7 +92,7 @@ export function pageOf(entry: Entry, site: Site): Block[] {
       ...(isShort(of.defaultValue) && of.defaultValue !== plain(types.flat()) ? [{ word: 'starts as', code: of.defaultValue }] : []), ...defaults({ ...of, defaultValue: undefined }),
     ];
     blocks.push({ is: 'facts', types, notes });
-    tellSummary(of);
+    tell(...say.summaries(of));
     tell(...say.rest(of, { placed: PLACED, noted: true }));
     list([...inside(typeOf(of), of.name, true), ...(set?.parameters ?? []).flatMap((one) => given(one, get?.type))]);
     tell(...say.tags(of, '@returns', '**Returns:** '));
@@ -132,7 +127,7 @@ export function pageOf(entry: Entry, site: Site): Block[] {
 
   const place = book.doors.find(({ name }) => name === entry.door)!;
   blocks.push({ is: 'kind', label: entry.label, door: { title: place.name, href: site.href(place.at) }, mark: site.mark(place.name) });
-  tellSummary(node);
+  tell(...say.summaries(node));
   const isType = entry.label === 'Type' && node.kind !== KIND.enum;
   blocks.push({ is: 'import', text: `import ${isType ? 'type ' : ''}{ ${node.name} } from '${entry.door}';` });
   for (const { door, name } of entry.also) tell(`Also from [\`${door}\`](${site.href(book.doors.find((one) => one.name === door)!.at)})${name === entry.name ? '' : `, where its name is ${inTicks(name)}`}.`);

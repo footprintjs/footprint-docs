@@ -84,7 +84,10 @@ test('on a page of the reference each piece of HTML must be one of ours, and oth
   setUp(config);
   const [step] = config.markdown.processor.options.mdastPlugins;
   const see = (value, path) => () => step.html({ value }, { fileURL: path && new URL(`file:///site/src/content/docs/${path}`) });
-  for (const { body } of pagesOf(reference)) for (const tag of body.match(/<[^>]*>/g)) assert.doesNotThrow(see(tag, 'api/shop/classes/Shop.md'), tag);
+  // A site may write bold words in the job of a door, and in the one of a neighbour.
+  const loud = createReference({ ...options, doors: options.doors.map((one) => ({ ...one, job: `**All** _of_ \`it\`.` })), neighbours: [{ name: 'bank', job: 'Pays __now__.', href: 'https://bank.dev/' }] });
+  assert.match(pagesOf(loud)[0].body, /<p><strong>All<\/strong> <em>of<\/em> <code>it<\/code>\.<\/p>.*<p>Pays <strong>now<\/strong>\.<\/p>/);
+  for (const { body } of [...pagesOf(reference), pagesOf(loud)[0]]) for (const tag of body.match(/<[^>]*>/g)) assert.doesNotThrow(see(tag, 'api/shop/classes/Shop.md'), tag);
   for (const tag of ['<b onclick="x()">', '<div style="position:fixed">', '<div class="ref-names" id="a">', '<img src=x>', '<a href="/a" target="b">', '<!-- a -->', '<p class="mine">', '<b', '</script>'])
     assert.throws(see(`<p>${tag}`, 'api/shop/classes/Shop.md'), (error) => error.message === `The page api/shop/classes/Shop has ${tag}, and that is not from us. Look for it in the comments of the code.`, tag);
   for (const page of ['api/index.md', 'api/shop.md']) assert.throws(see('<img src=x>', page), /not from us/, page);

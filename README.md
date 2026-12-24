@@ -87,7 +87,7 @@ A card says the sentences that the comment begins with, up to 170 letters. The f
 - It does not write what the code does not say. A name without a comment has a page with its type and its uses, and no description.
 - It knows only what TypeDoc writes.
 - It has no page for a namespace, for `export * as name`, or for a default export, and each of them stops the build. So do two names of one kind that differ only in their capitals, such as the functions `Pour()` and `pour()`, because some disks take them for one.
-- An image, a footnote or a frame such as `:::note` in a comment is shown as it is written.
+- An image, a footnote, a box to tick (`[ ]`) or a frame such as `:::note` in a comment is shown as it is written.
 - In a finished page, an end without its beginning (a lone `</div>`) and a bold word that never ends are not found.
 
 ## Work on it

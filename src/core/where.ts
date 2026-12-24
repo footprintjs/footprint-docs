@@ -12,6 +12,41 @@ export function inList(text: string) {
   return false;
 }
 /**
+ * Where a block of code must stand that comes at the end of the text: under the first letter of the item of a list that it
+ * belongs to, or at 0 in no list. Further to the right it may be no block, and then its marks and its code are words.
+ * `isNew`: the last line has nothing but space and marks of lists, so the block can begin on it.
+ */
+export function blockAt(text: string): { column: number; isNew: boolean } {
+  /** Where the words of each open item begin. */
+  let items: number[] = [];
+  let [isInWords, isNew] = [false, true];
+  const lines = text.split('\n');
+  lines.forEach((line, i) => {
+    const isLast = i === lines.length - 1;
+    let at = line.search(/\S|$/);
+    isNew = isLast;
+    if (at === line.length) { isInWords = false; if (isLast) items = items.filter((column) => column <= at); return; }
+    const open = items.filter((column) => column <= at);
+    const now = [...open];
+    for (let rest = line.slice(at); ; rest = line.slice(at)) {
+      const [all, mark, space] = /^([-*+]|\d{1,9}[.)])( +|$)/.exec(rest) ?? [];
+      const words = all === undefined ? '' : rest.slice(all.length);
+      // `- - -` is a line across the page. And in the middle of a paragraph only some marks begin a list.
+      if (mark === undefined || at - (now.at(-1) ?? 0) > 3 || /^([-*])(?: *\1){2,} *$/.test(rest) || (isInWords && now.length === items.length && !(words && /^(?:[-*+]|1[.)])$/.test(mark)))) {
+        if (rest.trim()) isNew = false;
+        break;
+      }
+      at += mark.length + (words || isLast ? (space!.length > 4 ? 1 : Math.max(1, space!.length)) : 1);
+      now.push(at);
+      if (!words || space!.length > 4) { if (words) isNew = false; break; }
+    }
+    // A line that goes on with the words of an item may stand anywhere.
+    if (now.length > open.length || !isInWords) items = now;
+    isInWords = !/^ {4}/.test(line.slice(items.at(-1) ?? 0));
+  });
+  return { column: items.at(-1) ?? 0, isNew };
+}
+/**
  * Where the words are code for Markdown, although TypeDoc does not say so: lines that stand far to the right, and lines between
  * two ~~~. There a < is a < already. Only what is surely such a piece counts, each with its first letter and its end.
  */

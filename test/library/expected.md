@@ -83,7 +83,10 @@ new Pot({ size: 1 });
 
 - [`brew()`](/third/functions/brew/) It takes its options apart.
 - [`close()`](/third/functions/close/) Closes it with `--force`.
+- [`cool()`](/third/functions/cool/) Cools it.
+- [`leave()`](/third/functions/leave/) **Never leave it. It gets hot.** Turn it off first.
 - [`serve()`](/third/functions/serve/) The type of its options has a page of its own.
+- [`warm()`](/third/functions/warm/) Warms a pot.
 
 ## Classes
 
@@ -91,6 +94,7 @@ new Pot({ size: 1 });
 
 ## Types
 
+- [`Old`](/third/types/Old/) Nobody makes one like this any more.
 - [`PotOptions`](/third/interfaces/PotOptions/) The rules of a pot.
 - [`Right`](/third/types/Right/) Code that stands to the right.
 - [`Shelf`](/third/interfaces/Shelf/) What it says about the pots, each with its name.
@@ -1125,6 +1129,28 @@ In the code: [third.ts](/code/third.ts)
 
 ---
 
+# Old
+
+Type from `third`
+
+Nobody makes one like this any more.
+
+```ts
+import type { Old } from 'third';
+```
+
+**Deprecated.**
+
+## Definition
+
+```ts
+type Old = string
+```
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
 # Right
 
 Type from `third`
@@ -1259,6 +1285,57 @@ In the code: [third.ts](/code/third.ts)
 
 ---
 
+# cool()
+
+Function from `third`
+
+**1, 3.** Cools it. It has words for each way, and one of them twice.
+
+**2.** Cools it a little.
+
+```ts
+import { cool } from 'third';
+```
+
+**Deprecated, ways 1 and 3.**
+
+## Definition
+
+```ts
+cool(pot: string): void
+cool(pot: string, by: number): void
+cool(pot: string, by: string): void
+```
+
+## Parameters
+
+- `pot`: `string`
+- `by`: `number` or `string` (optional)
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
+# leave()
+
+Function from `third`
+
+**Never leave it. It gets hot.** Turn it off first.
+
+```ts
+import { leave } from 'third';
+```
+
+## Definition
+
+```ts
+leave(): void
+```
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
 # serve()
 
 Function from `third`
@@ -1279,5 +1356,38 @@ serve(options: PotOptions): void
 
 - `options`: `PotOptions`. What to make.
 - `options.size`. Here at least 2.
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
+# warm()
+
+Function from `third`
+
+**1.** Warms a pot.
+
+**2.** Warms many of them.
+
+```ts
+import { warm } from 'third';
+```
+
+**Beta, way 2.**
+
+**Deprecated, way 2:** One after the other is better.
+
+## Definition
+
+```ts
+warm(pot: string): void
+warm(pot: string[]): void
+```
+
+## Parameters
+
+- `pot`: `string` or `string[]`. Which one.
+
+  All of them.
 
 In the code: [third.ts](/code/third.ts)

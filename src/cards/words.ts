@@ -4,7 +4,7 @@ import { calls, members } from '../core/outline.ts';
 import { typeOf } from '../core/type.ts';
 import type { Node, Type } from '../core/typedoc.ts';
 
-const isNothing = (type: Type) => type.type === 'intrinsic' && type.name === 'undefined';
+export const isNothing = (type: Type) => type.type === 'intrinsic' && type.name === 'undefined';
 /** So many values can stand in a line. */
 const FEW = 4;
 

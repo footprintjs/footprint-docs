@@ -5,6 +5,12 @@ import { createReference, listOf, pagesOf, typedocAddresses } from '../src/index
 import { entry, options, reference } from './shop.mjs';
 import { shown } from './shown.mjs';
 
+/** A library with one door. TypeDoc does not write the name of that. */
+const says = { summary: [{ kind: 'text', text: 'Begins.' }] };
+const one = createReference({
+  json: { schemaVersion: '2.0', name: 'init', children: [{ id: 1, name: '__init__', kind: 64, signatures: [{ id: 2, name: '__init__', kind: 4096, comment: says, type: { type: 'intrinsic', name: 'void' } }] }] },
+  site: 'https://a.dev', doors: [{ door: 'init', job: 'Begins.', names: ['__init__'] }], source: (title) => ({ title, href: 'https://code.dev/' }),
+});
 const pages = pagesOf(reference);
 const page = (id) => pages.find((one) => one.id === id) ?? assert.fail(`no ${id}`);
 
@@ -69,6 +75,12 @@ test("TypeDoc's own addresses are known, each with the page of the same name", (
   assert.equal(old.get('modules/shop.html'), '/shop/api/shop/');
   assert.equal(old.get('functions/shop.print.html'), '/shop/api/shop/functions/print/');
   assert.equal(old.size, reference.book.entries.length + reference.book.doors.length);
+  // With one door it writes no name of a door, and calls the list of all names `modules.html`.
+  assert.deepEqual(typedocAddresses(one), [['modules.html', '/api/init/'], ['functions/__init__.html', '/api/init/functions/__init__/']]);
+});
+
+test('a name is its letters, also one that looks like bold words', () => {
+  assert.match(pagesOf(one)[0].body, /<code>__init__\(\)<\/code>/);
 });
 
 test('the site says where it begins and where its reference is, with or without its slashes', () => {
@@ -83,14 +95,14 @@ test('the words of the site are words, whatever is in them', async () => {
   const [shop, more] = options.doors;
   const own = createReference({
     ...options, doors: [{ ...shop, job: 'Reads a Map<K, V> with `a < b`.' }, more], begin: { title: 'A Box<T> [new]', href: '/shop/a (b)/' },
-    texts: [{ kind: 'Guides', inWords: true, texts: [{ title: 'Work with `Promise<T>` and Map<K> [1]', href: '/shop/a/', text: '`print()`' }] }],
+    texts: [{ kind: 'Guides <b>', inWords: true, texts: [{ title: 'Work with `Promise<T>` and Map<K> [1]', href: '/shop/a/', text: '`print()`' }] }],
   });
   const [overview] = pagesOf(own);
   assert.match(overview.body, /<p>Reads a Map&lt;K, V&gt; with <code>a &lt; b<\/code>\.<\/p>/);
   const { elements, words } = await shown(overview.body);
   assert.ok(elements.includes('a /shop/a%20%28b%29/') && words.includes('Begin with the A Box<T> [new].'), words);
   const page = await shown(pagesOf(own).find(({ id }) => id === 'api/shop/functions/print').body);
-  assert.ok(page.elements.includes('a /shop/a/') && page.words.includes('Work with Promise<T> and Map<K> [1]'), page.words);
+  assert.ok(page.elements.includes('a /shop/a/') && page.words.includes('Guides <b>:') && page.words.includes('Work with Promise<T> and Map<K> [1]'), page.words);
 });
 
 test('what is missing or wrong in the options stops the build, and says what it is', () => {

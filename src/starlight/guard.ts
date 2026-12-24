@@ -23,8 +23,8 @@ const own = ({ js, css }: Assets): Record<string, [string, RegExp]> => ({
   link: ['href', new RegExp(`^${exactly(css)}ec\\.\\w+\\.css$`)],
 });
 
-/** The HTML that core/write.ts, core/door.ts and pages.ts write, tag by tag. */
-const OURS = /^<(?:\/?(?:p|a|b|code|pre|span|div|ul|li)|w?br|(?:p|a|code|pre|span|div|ul) class="ref-[\w -]+"(?: href="[^"]*"| style="--in:\d+"| data-pagefind-ignore)?|a href="[^"]*")>$/;
+/** The HTML that core/write.ts, core/door.ts, pages.ts and cards/marked.ts write, tag by tag. */
+const OURS = /^<(?:\/?(?:p|a|b|strong|em|code|pre|span|div|ul|li)|w?br|(?:p|a|code|pre|span|div|ul) class="ref-[\w -]+"(?: href="[^"]*"| style="--in:\d+"| data-pagefind-ignore)?|a href="[^"]*")>$/;
 export const NAME = 'only-our-html';
 /** A step for the Markdown processor. `pageOf`: the page of the reference that a file is, if it is one. */
 export const onlyOurs = (pageOf: (file: URL | undefined) => string | undefined) => ({

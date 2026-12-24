@@ -404,3 +404,24 @@ export const six = ({ b = 'x' }: { b?: string } = {}): void => {
  * @param x mark271
  */
 export const over: { (x: string): string; (x: number): number } = <X>(x: X): X => x;
+
+/** mark280 its letter has a default. */
+export interface Boxed<
+  T = {
+    /** mark281 */
+    a: 1;
+  },
+> {
+  /** mark282 */
+  t: T;
+}
+/** mark290 the names of its fields are made. */
+export type Renamed = {
+  [Key in 'a' as Extract<
+    Key,
+    {
+      /** mark291 */
+      x: 1;
+    }
+  >]: Key;
+};

@@ -130,6 +130,42 @@ test('options right in the brackets are needed one by one', () => {
   assert.equal(said('steep()')[2], 'milk: boolean; minutes: number, needed');
 });
 
+test('a field is needed only when the call takes that object and nothing else', () => {
+  const its = (call, ...of) => said(call, { of })[2];
+  assert.equal(its('change()', 'KettleOptions'), 'label: string; size: number');
+  // A text is enough, so the card shows that too.
+  assert.equal(its('find()', 'KettleOptions'), 'label: string; size: number; kettle: string or KettleOptions, needed');
+  assert.equal(its('look()'), 'path: string; where: string or object, needed');
+  assert.equal(its('fill()'), "kind: 'tin' or 'bag'; tin: string; bag: string; by: object, needed");
+  assert.equal(its('each()', 'KettleOptions'), 'label: string; size: number; tell: function, needed');
+  // A letter is what it extends, and a list of them needs what each of them needs.
+  for (const call of ['keep()', 'all()']) assert.equal(its(call, 'KettleOptions'), 'label: string; size: number, needed');
+  assert.equal(its('boil()', 'KettleOptions'), 'label: string; size: number, needed; at: number; stop: function or boolean; end: object, needed');
+  assert.equal(its('nest()'), 'all: list of any value, needed');
+  // With `first`, nothing says that `size` must be there.
+  assert.deepEqual(said('find()', { of: ['KettleOptions'], first: ['kettle'] })[2], 'kettle: string or KettleOptions, needed');
+});
+
+test('a type that is made of others has the fields of all of them', () => {
+  assert.equal(said('pot()', { of: ['PotOptions'] })[2], "label: string; size: number, needed; lid: string, needed; size: 'small' or 'big', needed");
+  assert.equal(said('close()', { of: ['LidOptions'] })[2], 'lid: string, needed; size: number, needed');
+  // Its own card has only the fields that stand in it. The page has its whole type.
+  assert.equal(said('PotOptions')[2], '');
+  // Two options may have one name, and none of them gets lost.
+  const { first, more } = cardOf({ call: 'pot()', of: ['PotOptions'], first: ['size', 'lid'] }, kettles);
+  assert.deepEqual([first, more].map((some) => some.map(({ name, type }) => `${name}: ${type}`)), [['size: number', 'lid: string'], ['label: string', "size: 'small' or 'big'"]]);
+});
+
+test('nobody gives a function its `this`', () => {
+  assert.equal(said('own()')[2], 'to: number, needed');
+});
+
+test('options that are not there stop the build', () => {
+  assert.throws(() => said('pot()', { of: ['Size'] }), /"pot\(\)" takes its options from "Size", and that has no fields to show\./);
+  assert.throws(() => said('kettle()', { of: ['KettleOptions'] }), /"kettle\(\)" takes nothing that is made of "KettleOptions"/);
+  assert.deepEqual(said('Size'), ['Size', 'kettle', '']);
+});
+
 test('in the list a name is a name, also one that looks like a word, and a value goes before a type with the same name', () => {
   assert.deepEqual([said('counter')[0], said('Mode')[0], cardOf({ call: 'Mode' }, kettles).href], ['counter', 'Mode', '/api/kettle/variables/Mode/']);
 });

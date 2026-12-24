@@ -29,7 +29,12 @@ export const label = (text: string) => noAddress(text.replace(/[\\`[\]|]/g, '\\$
 
 const isNewLine = (said: string) => /(?:^|\n)[ \t>]*$/.test(said);
 const FENCE = new RegExp(`^(${START})(\`{3,}|~{3,})`, 'gm');
-const HEADING = new RegExp(`^(${START})#{1,6}[ \\t]+(.+?)[ \\t#]*$`, 'gm');
+const HEADING = new RegExp(`^(${START})#{1,6}([ \\t]+|(?=\\n|$))`, 'gm');
+/** Stands where a heading began, until its whole line is written: a piece of code or a link in it is another part. */
+export const TITLE = '\u0001';
+/** The line of a heading as bold words. One without words is only its mark. */
+export const bold = (said: string) =>
+  said.replace(/\u0001([^\n]*?)(?:[ \t]+#+)?[ \t]*(?=\n|$)/g, (_, title: string) => (title.trim() ? `**${title.trimStart()}${isLetter(/\\*$/.exec(title)![0]) ? '\\' : ''}**` : '\\#'));
 /**
  * What the words may not begin, for any reader: a heading, because the page has its own, and a block of code, because one that
  * never ends would take the rest of the page along. `said` is what stands before them, and `isLast` says that nothing comes after them.
@@ -37,7 +42,8 @@ const HEADING = new RegExp(`^(${START})#{1,6}[ \\t]+(.+?)[ \\t#]*$`, 'gm');
 export const tame = (text: string, said: string, isLast: boolean) =>
   text
     .replace(FENCE, (all, start: string, marks: string, at: number) => (at || isNewLine(said) ? start + marks.replace(/./g, '\\$&') : all))
-    .replace(HEADING, (all, start: string, title: string, at: number) => (at || isNewLine(said) ? `${start}**${title}**` : all))
+    // `#` right before a link is a letter.
+    .replace(HEADING, (all, start: string, space: string, at: number, whole: string) => ((at || isNewLine(said)) && (space || isLast || at + all.length < whole.length) ? start + TITLE : all))
     // A line of - or = makes a heading of the words above it. With an empty line between them, --- is only a line.
-    .replace(/(\n[ \t>]*)(=+|-+)([ \t]*)(?=\n|$)/g, (all, start: string, marks: string, space: string, at: number) =>
-      (at + all.length === text.length && !isLast) || !/\S[^\n]*$/.test((said + text).slice(0, said.length + at)) ? all : marks.startsWith('---') ? `${start.trimEnd() || '\n'}${start}${marks}${space}` : `${start}\\${marks}${space}`);
+    .replace(/(\n[ \t>]*)(=+|-+)([ \t]*)(?=\n|$)/g, (all, start: string, marks: string, space: string, at: number, whole: string) =>
+      (at + all.length === whole.length && !isLast) || !/\S[^\n]*$/.test((said + whole).slice(0, said.length + at)) ? all : marks.startsWith('---') ? `${start.trimEnd() || '\n'}${start}${marks}${space}` : `${start}\\${marks}${space}`);

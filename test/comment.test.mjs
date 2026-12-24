@@ -102,6 +102,12 @@ test('a card takes as many sentences of the first paragraph as it has room for',
   assert.equal(opening(comment, 3), 'Tries again.');
   assert.equal(opening({ summary: parts('`again` — tries once more. And then?') }, 99, 'again'), 'Tries once more. And then?');
   assert.equal(opening(undefined, 99), '');
+  // Code is no sentence, also right behind the mark of a list.
+  for (const start of ['', '- ', '> ', '1. ']) assert.equal(opening({ summary: [text(start), code('```\n<b>x</b>```')] }, 99), '');
+  // Half of the bold words would show their marks.
+  for (const bold of ['**', '__']) assert.equal(opening({ summary: parts(`${bold}Never. Not once.${bold} Or twice. And then?`) }, 3), `${bold}Never. Not once.${bold} Or twice.`);
+  assert.equal(opening({ summary: parts('A **b `c** d. E` f. G.') }, 3), 'A **b `c** d. E` f.');
+  assert.equal(opening({ summary: parts('2 ** 3 is 8. And 3 ** 2 is 9.') }, 3), '2 ** 3 is 8.');
 });
 
 test('a block of code ends where it ends, whatever is in it, and what comes after it is on the page as before', async () => {
@@ -126,9 +132,46 @@ test('a block of code ends where it ends, whatever is in it, and what comes afte
   }
 });
 
+test('a block of code is a block wherever it stands, and what comes after it is not a part of it', async () => {
+  const before = [
+    ...['', 'word', '- x', '-', '- ', '-   x', '-     x', '   - x', '1. x', '2. x', '10. x', '- x\n  - y', '- x\n    - y', '1. x\n   - y\n     - z', '* x\n1. y', '- - -', '- x\n- - -'],
+    // In the middle of a paragraph not every mark begins a list.
+    ...['word\n- x', 'word\n2. x', 'word\n*', 'word\n    - x', 'word\n    *', 'word\n\n    *', '- x\nword', '- x\n\nword', '- x\n\n  y', '> x', '> - x', '>     - x', '- > x', '> > x'],
+  ];
+  const block = '```ts\n<b>x</b>\n\n  <b>y</b>\n```';
+  for (const start of before)
+    for (const between of ['\n', '\n\n', ''])
+      for (const quote of between ? ['', '> ', '>'] : [''])
+        for (let far = 0; far <= 10; far++) {
+          const space = quote + ' '.repeat(far);
+          const { elements, words } = await shown(markdown([text(`A.\n\n${start}${between}${space}`), code(block.replaceAll('\n', `\n${space}`)), text('\n\nThe end.')], () => undefined));
+          const name = JSON.stringify([start, between, space]);
+          assert.ok(elements.includes('pre') && !elements.includes('b') && /<b>x<\/b>\n[^\n]*\n[ >]*<b>y<\/b>\n\s*The end\./.test(words.replace(/\n\n+(?=The)/, '\n')), `${name}: ${words}`);
+        }
+});
+
+test('a block of code stays in the item or in the quote that it is in, and its lines keep their distance to each other', () => {
+  for (const [start, far, expected] of [
+    ['- x\n', 6, '- x\n  ```\n  a\n    b\n  ```'],
+    ['- x\nword\n', 2, '- x\nword\n  ```\n  a\n    b\n  ```'],
+    ['word\n\n2. x\n', 3, 'word\n\n2. x\n   ```\n   a\n     b\n   ```'],
+    ['word\n\n    far\n2. x\n', 3, 'word\n\n    far\n2. x\n   ```\n   a\n     b\n   ```'],
+    // These are no items of a list, so it is in none.
+    ['word\n10. x\n', 4, 'word\n10. x\n```\na\n  b\n```'],
+    ['- x\n', 1, '- x\n```\na\n  b\n```'],
+  ])
+    assert.equal(markdown([text(`A.\n\n${start}${' '.repeat(far)}`), code(['```', 'a', '  b', '```'].join(`\n${' '.repeat(far)}`))], () => undefined), `A.\n\n${expected}`);
+  const quote = (...more) => markdown([text(`A.\n\n${more[0]}> `), code(['```', 'a', '```'].join(`\n${more[1] ?? ''}> `))], () => undefined);
+  assert.equal(quote('word\n\n    ', '    '), 'A.\n\nword\n\n> ```\n> a\n> ```');
+  assert.equal(quote('- x\n\n    ', '    '), 'A.\n\n- x\n\n    > ```\n    > a\n    > ```');
+});
+
 test('what Markdown would make of the words by itself, and nobody meant', async () => {
   for (const [name, parts, elements, words] of [
     ['a heading under its own line', [text('Title\n---\nmore\n===\nend')], 'p hr p', 'Title more === end'],
+    ['a line under a heading and a mark of a list', [text('# ~~~\n*\n===\n~~~ x\n# y\n===')], 'p strong strong', '~~~ * === ~~~ x y ==='],
+    ['a heading without words before code', [text('#\n\n    <b>\nx')], 'p pre code span span p', '# <b> x'],
+    ['a heading with code in it, one with a link, and an empty one', [text('## Use '), code('`run`'), text(' now ##\nA\n# '), link('b', '/b'), text(' in C#\n#\n## end \\\\\nZ #'), link('c', '/c')], 'p strong code strong a /b code strong a /c code', 'Use run now A b in C# # end \\ Z #c'],
     ['a heading in a list or in a quote', [text('# One\n- ## Two\n> ### Three\n1. #### Four')], 'p strong ul li strong blockquote p strong ol li strong', 'One Two Three Four'],
     ['the settings of a page', [text('---\na: b\n---')], 'hr p hr', 'a: b'],
     ['one hyphen of two', [text('Use --force.')], 'p', 'Use --force.'],

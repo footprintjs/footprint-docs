@@ -19,7 +19,7 @@ The parts of `core/`, in the order in which they work:
 | `print.ts`, `type.ts` | A type as text that knows where it may be broken. |
 | `code.ts` | A piece of code in Markdown, with marks of our own, so that it ends where we say. |
 | `letters.ts` | The words of a comment as Markdown that shows these letters, and makes nothing else of them. |
-| `where.ts` | Is a place in a comment in a list, in a table or in a piece of code? |
+| `where.ts` | Is a place in a comment in a list, in a table or in a piece of code, and where must a block of code stand? |
 | `comment.ts` | A comment of the code as Markdown, and its first sentences. |
 | `tell.ts` | What the comments of a name say: their words, and each tag with its own name. |
 | `items.ts` | What has words of its own inside a type: a field, a parameter, one of a few values. |
