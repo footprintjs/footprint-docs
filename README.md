@@ -100,6 +100,9 @@ The tests read two real libraries from npm, [footprintjs](https://github.com/foo
 
 ### Release
 
-A pull request sets the new version in `package.json` and the lock file, and says in [`CHANGELOG.md`](CHANGELOG.md) what changed. After it is merged, a GitHub release with the tag `v` and that version starts [`publish.yml`](.github/workflows/publish.yml). It runs all checks again, packs the files once and publishes that archive on npm. No npm password or token is stored: npm trusts this one workflow. A pre-release does not go to npm.
+A pull request sets the new version in `package.json` and the lock file, and says in [`CHANGELOG.md`](CHANGELOG.md) what changed. After it is merged, a GitHub release with the tag `v` and that version starts [`publish.yml`](.github/workflows/publish.yml). It packs the files once, runs all checks on Node 24 and the example with that archive, and publishes the same archive on npm. No npm password or token is stored: npm trusts this workflow.
+
+- A pre-release does not go to npm. Changing it into a full release later does not start the workflow: delete the release and make a new one.
+- If only the job `Publish` failed, repair the cause and choose "Re-run failed jobs" within 7 days. If the tag or a file was wrong, delete the release and its tag, and make them again.
 
 MIT, by [Sanjay Krishna Anbalagan](https://www.linkedin.com/in/sanjay-krishna-anbalagan/)

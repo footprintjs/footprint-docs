@@ -2,7 +2,7 @@
 
 ## 0.1.1
 
-The first version on npm. The code is the same as in 0.1.0.
+The first real version on npm. The code is the same as in 0.1.0.
 
 ## 0.1.0
 
