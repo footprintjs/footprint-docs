@@ -5,37 +5,91 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { createReference, typedocAddresses } from '../src/index.ts';
-import { linkedNames, quiet, referencePages, textList, textPages, withReference } from '../src/starlight/index.ts';
+import { createReference, pagesOf, typedocAddresses } from '../src/index.ts';
+import { linkedNames, quiet } from '../src/starlight/build.ts';
+import { referencePages, textList, textPages, withReference } from '../src/starlight/index.ts';
 import { dot, guidesOf, homeOf, onRequest } from '../src/starlight/menu.ts';
 import { options, reference } from './shop.mjs';
 
 const { book } = reference;
 const own = () => reference;
 
-const load = async (html, made = own) => {
-  const stored = [];
-  const context = { store: { set: (one) => stored.push(one) }, parseData: async ({ data }) => data, generateDigest: String, renderMarkdown: async () => ({ html }), config: { build: { assets: '_astro' } } };
-  await withReference({ name: 'docs', load: async () => stored.push('the docs') }, made).load(context);
-  return stored;
+/** The settings of a site, as Astro gives them to a step of the build. */
+const steps = () => ({ hastPlugins: [], mdastPlugins: [] });
+const settings = ({ build, ...more } = {}) => ({ base: '/shop', root: new URL('file:///site/'), srcDir: new URL('file:///site/src/'), build: { format: 'directory', assets: '_astro', ...build }, markdown: { processor: { options: steps() } }, ...more });
+const setUp = (config, more = {}) => referencePages({ reference: own, ...more }).hooks['astro:config:setup']({ config });
+
+/** What the docs have after the loader. `before`: what an earlier build has left. */
+const load = async (html, made = own, { config = settings(), before = {} } = {}) => {
+  const [stored, kept] = [new Map(Object.entries(before.stored ?? {})), before.meta ?? new Map()];
+  if (config.markdown.processor.options.mdastPlugins.length === 0) config.markdown.processor.options.mdastPlugins.push({ name: 'only-our-html' });
+  const context = {
+    store: { set: (one) => stored.set(one.id, one), clear: () => stored.clear() }, meta: kept, config,
+    parseData: async ({ data }) => data, generateDigest: (text) => `digest of ${text}`, renderMarkdown: async (body, { fileURL }) => ({ html, from: fileURL.pathname }),
+  };
+  await withReference({ name: 'docs', load: async () => stored.set('guide', stored.get('guide') ?? 'a new guide') }, made).load(context);
+  return { stored, meta: kept };
 };
 
 test('the docs get each page with its look and its place in the search, after their own pages', async () => {
-  const [docs, ...stored] = await load('<p>a</p><script type="module" src="/shop/_astro/ec.a1.js"></script>');
-  assert.equal(docs, 'the docs');
-  assert.equal(stored.length, 1 + book.doors.length + book.entries.length);
-  for (const { id, data, filePath } of stored) {
-    assert.ok(data.pagefind && data.editUrl === false && data.head.some(({ attrs }) => attrs.href === '/shop/reference.css'), id);
-    assert.equal(filePath, `src/content/docs/${id === 'api' ? 'api/index' : id}.md`);
+  const { stored } = await load('<p>a</p><script type="module" src="/shop/_astro/ec.a1.js"></script>');
+  const pages = pagesOf(reference);
+  assert.deepEqual([...stored.keys()], ['guide', ...pages.map(({ id }) => id)]);
+  for (const { id, title, description, body } of pages) {
+    const { data, filePath, ...one } = stored.get(id);
+    const place = `src/content/docs/${id === 'api' ? 'api/index' : id}.md`;
+    assert.deepEqual(data, { title, description, editUrl: false, head: [{ tag: 'link', attrs: { rel: 'stylesheet', href: '/shop/reference.css' } }], pagefind: true });
+    // Astro shows `rendered`, and makes the page again only when its digest is another one.
+    assert.deepEqual(one, { id, body, digest: `digest of ${body}${title}`, rendered: { html: '<p>a</p><script type="module" src="/shop/_astro/ec.a1.js"></script>', from: `/site/${place}` } });
+    assert.equal(filePath, place);
   }
-  const [first] = (await load('<p>a</p>', () => createReference({ ...options, path: 'docs/api' }))).slice(1);
-  assert.equal(first.filePath, 'src/content/docs/docs/api/index.md');
+});
+
+test('a reference in another folder, and a site with its pages in another folder', async () => {
+  const { stored } = await load('<p>a</p>', () => createReference({ ...options, path: 'docs/api' }), { config: settings({ srcDir: new URL('file:///site/site/') }) });
+  assert.equal(stored.get('docs/api').filePath, 'site/content/docs/docs/api/index.md');
+});
+
+test('the finished guides are made again when the names are others, because their links lead to names', async () => {
+  const first = await load('<p>a</p>');
+  const again = async (made) => (await load('<p>a</p>', made, { before: { stored: { guide: 'a finished guide' }, meta: new Map(first.meta) } })).stored.get('guide');
+  assert.equal(await again(own), 'a finished guide');
+  assert.equal(await again(() => createReference({ ...options, json: { ...options.json, name: 'other' } })), 'a new guide');
+  assert.equal(await again(() => createReference({ ...options, owners: { main: [], words: { shop: 'Shop', till: 'Shop' } } })), 'a new guide');
+  assert.equal(await again(() => createReference({ ...options, path: 'docs/api' })), 'a new guide');
 });
 
 test('a page with something strange on it stops the build', async () => {
   await assert.rejects(load('<p>a<img src="x"></p>'), /The page api has <img>, which no page of the reference may have/);
   // The script of a site that begins somewhere else.
   await assert.rejects(load('<script type="module" src="/_astro/ec.a1.js"></script>'), /<script>/);
+  // A site may have its scripts on another host.
+  const script = '<script type="module" src="https://cdn.dev/x/_astro/ec.a1.js"></script>';
+  for (const assetsPrefix of ['https://cdn.dev/x', 'https://cdn.dev/x/', { fallback: 'https://cdn.dev/x' }, { js: 'https://cdn.dev/x', fallback: 'https://other.dev' }]) await load(script, own, { config: settings({ build: { assetsPrefix } }) });
+  await assert.rejects(load(script, own, { config: settings({ build: { assetsPrefix: 'https://other.dev' } }) }), /<script>/);
+});
+
+test('a setting that does not go with the reference stops the build, and says which one it is', async () => {
+  assert.throws(() => setUp(settings({ base: '/' })), /`base` is \/ in astro\.config, and \/shop\/ in createReference\(\)\. They must be the same/);
+  assert.throws(() => setUp(settings({ build: { format: 'file' } })), /needs `build\.format: 'directory'`.*This site has 'file'/);
+  assert.throws(() => setUp(settings({ markdown: { processor: { options: { remarkPlugins: [] } } } })), /needs the Markdown processor that Astro has by itself/);
+  assert.throws(() => setUp(settings({ markdown: {} })), /needs the Markdown processor/);
+  const config = settings();
+  config.markdown.processor.options.mdastPlugins.push({ name: 'another step' });
+  await assert.rejects(load('<p>a</p>', own, { config }), /withReference\(\) needs referencePages\(\) in the integrations/);
+});
+
+test('on a page of the reference each piece of HTML must be one of ours, and other pages are not looked at', () => {
+  const config = settings();
+  setUp(config);
+  const [step] = config.markdown.processor.options.mdastPlugins;
+  const see = (value, path) => () => step.html({ value }, { fileURL: path && new URL(`file:///site/src/content/docs/${path}`) });
+  for (const { body } of pagesOf(reference)) for (const tag of body.match(/<[^>]*>/g)) assert.doesNotThrow(see(tag, 'api/shop/classes/Shop.md'), tag);
+  for (const tag of ['<b onclick="x()">', '<div style="position:fixed">', '<div class="ref-names" id="a">', '<img src=x>', '<a href="/a" target="b">', '<!-- a -->', '<p class="mine">', '<b', '</script>'])
+    assert.throws(see(`<p>${tag}`, 'api/shop/classes/Shop.md'), (error) => error.message === `The page api/shop/classes/Shop has ${tag}, and that is not from us. Look for it in the comments of the code.`, tag);
+  for (const page of ['api/index.md', 'api/shop.md']) assert.throws(see('<img src=x>', page), /not from us/, page);
+  // The site may have a page of its own in the same folder.
+  for (const page of ['guides/open.md', 'api/own.md', undefined]) assert.doesNotThrow(see('<img src=x>', page), page);
 });
 
 test('each name and each door has its plain text at an address of its own, and the overview has none', async () => {
@@ -60,7 +114,7 @@ test('a section links a name once, and never inside a link, a heading or a block
   plugin.before();
   visit('code', 'print()', 'p');
   visit('code', 'print()', 'p');
-  for (const closed of ['a', 'pre', 'h2']) visit('code', 'shop.sell()', closed);
+  for (const closed of ['a', 'pre', 'h2', 'h6', 'summary', 'button']) visit('code', 'shop.sell()', closed);
   visit('code', 'npm install', 'p');
   visit('h2', 'Next');
   visit('code', 'print()', 'p');
@@ -69,6 +123,9 @@ test('a section links a name once, and never inside a link, a heading or a block
   // On the page of Shop, `sell()` is its own method.
   visit('h2', 'Next');
   visit('code', 'sell()', 'p', 'api/shop/classes/Shop.md');
+  // The page of Receipt says its own name.
+  visit('h2', 'Next');
+  visit('code', 'Receipt', 'p', 'api/shop/interfaces/Receipt.md');
   const link = 'print() /shop/api/shop/functions/print/';
   assert.deepEqual(links, [link, link, 'shop.sell() /shop/api/shop/classes/Shop/#sell']);
 });
@@ -106,15 +163,23 @@ test('an address from before leads to the page of now, with the place on it', ()
   }
 }));
 
+test('an address from before is only an address, whatever is in it', () => built((dir, finish) => {
+  finish({ moved: () => [['old.html', '/shop/"><script>x()</script>']] });
+  const stub = readFileSync(join(dir, 'api/old.html'), 'utf8');
+  assert.equal(stub.split('<script>').length, 2);
+  assert.ok(stub.includes('location.replace("/shop/\\">\\u003cscript>x()\\u003c/script>"+location.hash)') && stub.includes('<a href="/shop/&#34;&#62;&#60;script&#62;x()&#60;/script&#62;">'), stub);
+}));
+
 test('the build stops when the search has read the pages before they are weighed', () => built((dir, finish) => {
   mkdirSync(join(dir, 'pagefind'));
   assert.throws(() => finish(), /must come before starlight/);
 }));
 
-test('Astro gets the step that links the names', () => {
-  const hastPlugins = [];
-  referencePages({ reference: own }).hooks['astro:config:setup']({ config: { markdown: { processor: { options: { hastPlugins } } } } });
-  assert.deepEqual(hastPlugins.map(({ name }) => name), ['linked-names']);
+test('Astro gets the two steps for its Markdown', () => {
+  const config = settings();
+  setUp(config);
+  const { hastPlugins, mdastPlugins } = config.markdown.processor.options;
+  assert.deepEqual([hastPlugins, mdastPlugins].map((all) => all.map(({ name }) => name)), [['linked-names'], ['only-our-html']]);
 });
 
 // --- the menu
@@ -130,6 +195,7 @@ test('on the page of a name, the menu marks its door, and only there', async () 
   };
   assert.deepEqual(await marked('api/shop/more/functions/closeAll'), ['/shop/api/shop/more/']);
   assert.deepEqual(await marked('api/shop/functions/print'), ['/shop/api/shop/']);
+  for (const kind of ['classes', 'interfaces', 'types', 'enums', 'variables']) assert.deepEqual(await marked(`api/shop/${kind}/Any`), ['/shop/api/shop/'], kind);
   assert.deepEqual(await marked('api/shop'), []);
   assert.deepEqual(await marked('guides/open'), []);
 });

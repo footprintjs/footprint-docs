@@ -1,0 +1,155 @@
+/** A comment of the code as Markdown: it keeps its words and its code, and puts nothing else on a page. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { after, firstSentence, markdown, opening } from '../src/core/comment.ts';
+import { stranger } from '../src/starlight/guard.ts';
+import { code, link, processor, shown, text } from './shown.mjs';
+
+test('a comment cannot put anything on the page but words, code and links to pages', async () => {
+  const run = 'javascript:alert(1)';
+  const hostile = {
+    'HTML in the words': [text('A <img src=x onerror=alert(1)> and <script>alert(1)</script> and <!-- x')],
+    'HTML after a new line': [text('A\n<svg onload=alert(1)>\n\n<iframe src=x>')],
+    'a lone ` before a piece of code': [text('odd ` tick, '), code('`<img src=x>`'), text(' end')],
+    'a ` that has its \\ already': [text('odd \\` tick, '), code('`<img src=x>`'), text(' end')],
+    'a ` after two \\': [text('odd \\\\` tick, '), code('`<img src=x>`'), text(' end')],
+    'an address that runs': [text(`[x](${run}) and [x]( <${run}>) and [x](\n${run}) and [x](JaVaScRiPt:alert(1)) and [x](data:text/html,x)`)],
+    'an address that runs, after a \\': [text(`[x\\](${run}) and [x\\\\](${run}) and [x\\\\\\](${run})`)],
+    'an address in another place': [text(`[x] and [y] and [z]\n\n[x]: ${run}\n> [y]: ${run}\n\n- [z\\\\]: <${run}>`)],
+    'an address in <>': [text(`<${run}>`)],
+    'a < and what comes after it from a {@link}': [text('<'), link('img src=x onerror=alert(1)'), text('> and <'), link('b'), text('>')],
+    'a link whose words and address have an empty {@label} between them': [text('[x]'), link(''), text(`(${run})`)],
+    'a \\ before a piece of code': [text('a \\'), link('b'), text(' c \\'), code('`<img src=x>`')],
+    'code that has a list in it': [text('a '), code('`x\n- <img src=x>`'), text(' b '), code('`y\n\n<img src=x>`')],
+    'the words of a link': [link('<img src=x>', '/a'), link('a](/b) ` [', '/a'), link(`a\\](${run})`, '/a'), link('Foo <img src=x> bar')],
+    'the address of a link': [link('x', run), link('x', 'data:text/html,x'), link('x', `/a) [y](${run}`), link('x', '/a <b>')],
+  };
+  for (const [name, parts] of Object.entries(hostile)) {
+    const { elements } = await shown(markdown(parts, () => undefined));
+    for (const one of elements) assert.match(one, /^(?:p|code|ul|li|blockquote|a \/a)$/, name);
+  }
+  // What a comment may have.
+  assert.deepEqual((await shown(markdown([text('Array\\<T\\> and <https://a.dev/x> and a[0] and 1 < 2')], () => undefined))), { elements: ['p', 'a https://a.dev/x'], words: 'Array<T> and https://a.dev/x and a[0] and 1 < 2\n' });
+  assert.throws(() => markdown([{ kind: 'new kind', text: 'x' }], () => undefined), /"x", a new kind/);
+  const { elements } = await shown(markdown([text('A [guide](https://a.dev/b), [one](#c), **much** and [d].\n\n[d]: /e\n\n- a list')], () => undefined));
+  assert.deepEqual(elements, ['p', 'a https://a.dev/b', 'a #c', 'strong', 'a /e', 'ul', 'li']);
+});
+
+test('what a comment cannot have here is shown as it is written, and stops nothing', async () => {
+  const path = (value) => ({ kind: 'relative-link', text: value });
+  for (const [written, elements, parts] of [
+    ['An ![image](https://a.dev/x.png)', ['p', 'a https://a.dev/x.png']],
+    ['See [^1].\n\n[^1]: https://a.dev', ['p', 'p', 'a https://a.dev']],
+    ['- [ ] one\n- [x] two', ['ul', 'li', 'li']],
+    [':::note\nOne.\n:::', ['p']],
+    [':::tip[A title]\nOne.\n:::', ['p']],
+    ['A [guide](../x.md)', ['p'], [text('A [guide]('), path('../x.md'), text(')')]],
+    ['A [guide](../_b_/*b*/~~c~~.md)', ['p'], [text('A [guide]('), path('../_b_/*b*/~~c~~.md'), text(')')]],
+    ['list[i](x) and _a_', ['p', 'em'], [text('list[i]('), path('x'), text(') and _a_')]],
+  ]) {
+    const source = markdown(parts ?? [text(written)], () => undefined);
+    const { code } = await processor.render(source);
+    const page = await shown(source);
+    assert.equal(stranger(code), undefined, written);
+    assert.deepEqual(page.elements, elements, written);
+    const plainly = written.replace(/^- /gm, '').replaceAll('_a_', 'a').replace(/(?<=!)\[image\]\(.*\)/, 'image').replace(/\s+/g, '');
+    assert.equal(page.words.replace(/\s+/g, ''), plainly, written);
+    assert.equal(markdown(parts ?? [text(written)], () => undefined, true), written);
+  }
+});
+
+test('a ! before a link is a !, and the link is no image', async () => {
+  for (const before of ['Stop!', 'Stop\\!', 'Stop\\\\!']) {
+    const { elements, words } = await shown(markdown([text(before), link('Policy', '/a')], () => undefined));
+    assert.deepEqual([elements, words.trim()], [['p', 'a /a', 'code'], before === 'Stop\\\\!' ? 'Stop\\!Policy' : 'Stop!Policy'], before);
+  }
+  assert.equal(markdown([{ kind: 'text', text: 'Done!' }], () => undefined), 'Done!');
+});
+
+test('a note in a frame is not begun by a comment', () => {
+  // Only Starlight makes a frame of it, so the words themselves are looked at.
+  assert.equal(markdown([{ kind: 'text', text: ':::note\nOne.\n:::' }], () => undefined), '\\:::note\nOne.\n\\:::');
+});
+
+test('the plain text says a comment as the code does', () => {
+  const parts = [{ kind: 'text', text: "A Box<T> of it, isn't it" }];
+  assert.equal(markdown(parts, () => undefined), "A Box&lt;T> of it, isn't it");
+  assert.equal(markdown(parts, () => undefined, true), "A Box<T> of it, isn't it");
+});
+
+/** As TypeDoc does it: what stands in ` is a piece of its own. */
+const parts = (text) => text.split(/(`[^`]*`)/).filter(Boolean).map((one) => ({ kind: one.startsWith('`') ? 'code' : 'text', text: one }));
+test('a comment keeps its code, loses its headings, and has a first sentence', () => {
+  const first = (text, name) => firstSentence({ summary: parts(text) }, name);
+  assert.equal(markdown(parts('# Title\nUse `a. B` and e.g. This one. Then more.'), () => undefined), '**Title**\nUse `a. B` and e.g. This one. Then more.');
+  assert.equal(first('Use `a. B` and e.g. This one. Then more.'), 'Use `a. B` and e.g. This one.');
+  assert.equal(first('run — starts `a. B` now. More.', 'run'), 'Starts `a. B` now.');
+  assert.equal(first('`run()` - starts. More.', 'run'), 'Starts.');
+  assert.equal(first('$run.a\\b — starts. More.', '$run.a\\b'), 'Starts.');
+  assert.equal(first('[KEY] — starts. More.', '[KEY]'), 'Starts.');
+  assert.equal(first('K — starts. More.', '[KEY]'), 'K — starts.', 'another name');
+  assert.equal(firstSentence({ summary: [{ kind: 'text', text: 'Odd ` tick ' }, { kind: 'code', text: '`<img src=x>. B`' }, { kind: 'text', text: ' end. More.' }] }), 'Odd \\` tick `<img src=x>. B` end.');
+  assert.equal(markdown([{ kind: 'inline-tag', tag: '@link', text: 'Policy', target: 4 }], (id) => `/p${id}`), '[`Policy`](/p4)');
+  assert.equal(markdown([{ kind: 'text', text: 'A <T> of it' }], () => undefined), 'A &lt;T> of it');
+});
+
+test('a card takes as many sentences of the first paragraph as it has room for', () => {
+  const comment = { summary: parts('Tries again. It waits first, e.g. 200 ms. Then it stops.\n\nNot this. Nor this.') };
+  assert.equal(opening(comment, 200), 'Tries again. It waits first, e.g. 200 ms. Then it stops.');
+  assert.equal(opening(comment, 41), 'Tries again. It waits first, e.g. 200 ms.');
+  assert.equal(opening(comment, 40), 'Tries again.');
+  // The first sentence stays whole.
+  assert.equal(opening(comment, 3), 'Tries again.');
+  assert.equal(opening({ summary: parts('`again` — tries once more. And then?') }, 99, 'again'), 'Tries once more. And then?');
+  assert.equal(opening(undefined, 99), '');
+});
+
+test('a block of code ends where it ends, whatever is in it, and what comes after it is on the page as before', async () => {
+  for (const [name, parts, elements, words] of [
+    ['one that never ends', [text('Before.\n'), code('```\nlet a;'), text('After.')], 'p pre code p', 'Before. let a; After.'],
+    ['one with ticks in it', [code('````\n```\n<b>x</b>\n```\n````'), text('\n\nAfter.')], 'pre code p', '``` <b>x</b> ``` After.'],
+    ['one in the middle of a line', [text('So: '), code('```\n<b>x</b>\n```'), text(' and more')], 'p pre code p', 'So: <b>x</b> and more'],
+    ['one in a list', [text('- one\n  '), code('```\n  a\n  ```'), text('\n- two')], 'ul li pre code li', 'one a two'],
+    ['one after a list with an empty item', [text('-\nk\n    '), code('```\n<b>\n    ```')], 'ul li p pre code', 'k <b>'],
+    ['one in a quote', [text('> one\n> '), code('```\n> a\n> ```'), text('\n> two')], 'blockquote p pre code p', 'one a two'],
+    ['one in a quote in a quote, where a line has too few marks', [text('>> one\n>> '), code('```\n> a\nb\n>> ```'), text('\n>> two')], 'blockquote blockquote p pre code p', 'one a b two'],
+    ['one in a quote that begins far to the right', [text('\t> '), code('```\n\t> <b>\n\t> ```')], 'blockquote pre code', '<b>'],
+    ['ticks that TypeDoc did not take for code', [text('a\n```\n<b>x</b>\n\nAfter.')], 'p p', 'a ``` <b>x</b> After.'],
+    ['~~~ that never ends', [text('a\n\n~~~\n<b>x</b>\n\nAfter.')], 'p p p', 'a ~~~ <b>x</b> After.'],
+    ['~~~ with an end', [text('a\n\n~~~\nMap<string, number>\n~~~\n\nAfter.')], 'p pre code p', 'a Map<string, number> After.'],
+    ['~~~ with a line in it that stands far to the right', [text('~~~\n\n    <b>\n~~~\n\nAfter.')], 'pre code p', '<b> After.'],
+    ['lines that a tab moves to the right', [text('So:\n\n\t<b>\n\nAfter.')], 'p pre code p', 'So: <b> After.'],
+    ['lines that stand far to the right', [text('So:\n\n    Map<string> `a` [x](javascript:x())\n\nAfter <b>.')], 'p pre code p', 'So: Map<string> `a` [x](javascript:x()) After <b>.'],
+  ]) {
+    const page = await shown(markdown(parts, () => undefined));
+    assert.deepEqual([page.elements.filter((one) => one !== 'span').join(' '), page.words.replace(/\s+/g, ' ').trim()], [elements, words], name);
+  }
+});
+
+test('what Markdown would make of the words by itself, and nobody meant', async () => {
+  for (const [name, parts, elements, words] of [
+    ['a heading under its own line', [text('Title\n---\nmore\n===\nend')], 'p hr p', 'Title more === end'],
+    ['a heading in a list or in a quote', [text('# One\n- ## Two\n> ### Three\n1. #### Four')], 'p strong ul li strong blockquote p strong ol li strong', 'One Two Three Four'],
+    ['the settings of a page', [text('---\na: b\n---')], 'hr p hr', 'a: b'],
+    ['one hyphen of two', [text('Use --force.')], 'p', 'Use --force.'],
+    ['a new cell in the middle of a piece of code', [text('| a | b |\n|---|---|\n| '), code('`x | y`'), text(' | z |')], 'table thead tr th th tbody tr td code td', 'a b x | y z'],
+    ['an address that goes on into the code', [text('See https://a.dev/'), code('`<b>`')], 'p a https://a.dev/ code', 'See https://a.dev/<b>'],
+    ['the same without its https', [text('_www.a.dev/'), code('`<b>`')], 'p a http://www.a.dev/ code', '_www.a.dev/<b>'],
+    ['an address after a < that is a letter', [text('\\<https://a.dev/>'), code('`<b>`')], 'p a https://a.dev/ code', '<https://a.dev/><b>'],
+    ['an address that goes on into a link', [text('See https://a.dev/'), link('Policy', '/a')], 'p a https://a.dev/ a /a code', 'See https://a.dev/Policy'],
+  ]) {
+    const page = await shown(markdown(parts, () => undefined));
+    assert.deepEqual([page.elements.join(' '), page.words.replace(/\s+/g, ' ').trim()], [elements, words], name);
+  }
+  assert.deepEqual((await shown(markdown([code('`a`'), code('`b`')], () => undefined))).elements, ['p', 'code', 'code']);
+});
+
+test('a list or a block of code goes under the words in front of it', () => {
+  assert.equal(after('**See also:** ', 'one'), '**See also:** one');
+  for (const said of ['- one\n- two', '1. one', '```ts\na\n```', '> one', '| a |\n|---|']) assert.equal(after('**See also:** ', said), `**See also:**\n\n${said}`);
+  assert.equal(after('', '- one'), '- one');
+});
+
+test('a comment is as far to the left as it can be, and what stands to the right in it stays there', () => {
+  assert.equal(markdown([text('One.\n   Two.\n     - three')], () => undefined), 'One.\nTwo.\n  - three');
+});

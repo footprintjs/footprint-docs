@@ -1,11 +1,24 @@
-/** A line of a comment, or one of our own, as HTML: its code as code, and everything else as the letters that they are. */
+/** A line of a comment, or one of our own, as HTML: its code as code, its strong words as strong ones, and everything else as the letters that they are. */
 const LETTERS: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
-/** The reference writes its lines as Markdown, where some letters stand with a sign before them, or as `&lt;`. */
-const plain = (text: string) => text.replace(/\\([\\`*_~[\]!<>#|])/g, '$1').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
-const safe = (text: string) => text.replace(/[&<>]/g, (one) => LETTERS[one]!);
+/** `&copy;` is one letter already, also in HTML. */
+const safe = (text: string) => text.replace(/[<>]|&(?!(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);)/gi, (one) => LETTERS[one]!);
+const code = (text: string) => `<code>${text.replace(/[&<>]/g, (one) => LETTERS[one]!)}</code>`;
 
-export const marked = (line: string): string =>
-  line.split(/(`[^`]+`)/).map((part) => (/^`.+`$/.test(part) ? `<code>${safe(part.slice(1, -1))}</code>` : safe(plain(part)))).join('');
+/** A line of Markdown, as the cards have it. A link is only its words, because the whole card leads to one page. */
+export function marked(line: string): string {
+  const hidden: string[] = [];
+  const hide = (html: string) => `\u0000${hidden.push(html) - 1}\u0000`;
+  return safe(
+    line
+      .replaceAll('\u0000', '')
+      .replace(/\\([!-/:-@[-`{-~])|(?<!`)(`+)(?!`)(.+?)(?<!`)\2(?!`)/g, (_, letter: string | undefined, _marks, inside: string) => hide(letter ? safe(letter) : code(/^ .*\S.* $/.test(inside) ? inside.slice(1, -1) : inside)))
+      .replace(/<((?:https?:\/\/|mailto:)[^\s<>]*)>/g, '$1')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'),
+  )
+    .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, '<strong>$2</strong>')
+    .replace(/(?<![\w*])([*_])(?=[^\s*_])(.+?)(?<=\S)\1(?![\w*])/g, '<em>$2</em>')
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => hidden[i]!);
+}
 
 /** A long name may go on in the next line, before one of its words. */
 export const breakable = (name: string): string => name.split(/(?<=[a-z.({])(?=[A-Z$])|(?<=\.)(?=\w)/).map(safe).join('<wbr>');

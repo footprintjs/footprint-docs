@@ -1,6 +1,7 @@
 /** A type or a signature as TypeScript, in words that can carry a link. */
 import { group, join, line, list, nest, type Doc } from './print.ts';
 import type { Foreign, Node, Type } from './typedoc.ts';
+import { nameOf as parameterName } from './outline.ts';
 import { KIND } from './typedoc.ts';
 
 /** The address behind a name: a page of this reference, or one of another library. */
@@ -69,7 +70,7 @@ export function typeWriter(linkOf: LinkOf, nameAt: (target: number) => string | 
     if (signatures.length === 1 && !children.length && !indexSignatures.length) return signature(signatures[0]!, { arrow: true });
     return list('{', [...signatures.map((one) => signature(one)), ...indexSignatures.map(index), ...children.flatMap(member)], '}', { flat: ' ', between: ';' });
   }
-  const index = (node: Node): Doc => ['[', ...join((node.parameters ?? []).map((one) => [one.name, ': ', of(one.type!)]), ', '), ']: ', of(node.type!)];
+  const index = (node: Node): Doc => [node.flags?.isReadonly ? 'readonly ' : '', '[', ...join((node.parameters ?? []).map((one) => [one.name, ': ', of(one.type!)]), ', '), ']: ', of(node.type!)];
   /** A method has one for each way to call it. */
   function member(node: Node): Doc[] {
     const flags = node.flags ?? {};
@@ -85,10 +86,10 @@ export function typeWriter(linkOf: LinkOf, nameAt: (target: number) => string | 
       : '';
   /** `flags`: the ones of the method, because TypeDoc does not repeat them at each way to call it. */
   function signature(node: Node, { name = '', arrow = false, flags = {} }: { name?: string; arrow?: boolean; flags?: Node['flags'] } = {}): Doc {
-    const before = [flags.isStatic && 'static ', (flags.isAbstract || node.flags?.isAbstract) && 'abstract ', node.kind === KIND.newSignature && 'new '].filter((word) => !!word).join('');
+    const before = [(flags.isProtected || node.flags?.isProtected) && 'protected ', flags.isStatic && 'static ', (flags.isAbstract || node.flags?.isAbstract) && 'abstract ', node.kind === KIND.newSignature && 'new '].filter((word) => !!word).join('');
     const given = (node.parameters ?? []).map((one): Doc => {
       const { isRest, isOptional } = one.flags ?? {};
-      return [isRest ? '...' : '', nameOf(one.name === '__namedParameters' ? 'options' : one.name), isOptional || one.defaultValue !== undefined ? '?' : '', ': ', one.type ? of(one.type) : 'unknown'];
+      return [isRest ? '...' : '', nameOf(parameterName(one.name)), isOptional || one.defaultValue !== undefined ? '?' : '', ': ', one.type ? of(one.type) : 'unknown'];
     });
     return [before && name ? { text: before, as: 'key' } : before, name ? { text: name, as: 'name' } : '', flags.isOptional ? '?' : '', parts(node), list('(', given, ')'), arrow ? ' => ' : ': ', node.type ? of(node.type) : 'void'];
   }

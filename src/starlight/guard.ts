@@ -1,10 +1,11 @@
 /**
- * The last word about what may stand on a page of the reference. A comment of the code is written as words (core/comment.ts),
- * and this looks at the finished HTML: anything else than our own elements and the ones of Markdown stops the build.
+ * What may stand on a page of the reference. A comment of the code is written as words (core/comment.ts), and nothing trusts
+ * that: `onlyOurs` sees each piece of HTML that Markdown finds on such a page, and each one must be a piece that we write.
+ * `stranger` reads the finished page as a browser does, after every step of the site.
  */
 import { fromHtml } from 'hast-util-from-html';
-import { isSafe } from '../core/comment.ts';
 import { exactly } from '../core/exactly.ts';
+import { isSafe } from '../core/letters.ts';
 
 type Node = { type: string; tagName?: string; properties?: Record<string, unknown>; children?: Node[] };
 
@@ -14,14 +15,29 @@ const ELEMENTS = new Set([
   // The frame that Starlight puts around a block of code, with a button to copy it, and its marks in the code.
   ...['figure', 'figcaption', 'button', 'svg', 'path', 'mark', 'ins'],
 ]);
-/** Starlight's own script and style for a block of code. `assets`: where the build puts such files. */
-const own = (assets: string): Record<string, [string, RegExp]> => ({
-  script: ['src', new RegExp(`^${exactly(assets)}ec\\.\\w+\\.js$`)],
-  link: ['href', new RegExp(`^${exactly(assets)}ec\\.\\w+\\.css$`)],
+/** Where the build puts its scripts and its styles. A site may have them on another host. */
+export interface Assets { js: string; css: string }
+/** Starlight's own script and style for a block of code. */
+const own = ({ js, css }: Assets): Record<string, [string, RegExp]> => ({
+  script: ['src', new RegExp(`^${exactly(js)}ec\\.\\w+\\.js$`)],
+  link: ['href', new RegExp(`^${exactly(css)}ec\\.\\w+\\.css$`)],
+});
+
+/** The HTML that core/write.ts, core/door.ts and pages.ts write, tag by tag. */
+const OURS = /^<(?:\/?(?:p|a|b|code|pre|span|div|ul|li)|w?br|(?:p|a|code|pre|span|div|ul) class="ref-[\w -]+"(?: href="[^"]*"| style="--in:\d+"| data-pagefind-ignore)?|a href="[^"]*")>$/;
+export const NAME = 'only-our-html';
+/** A step for the Markdown processor. `pageOf`: the page of the reference that a file is, if it is one. */
+export const onlyOurs = (pageOf: (file: URL | undefined) => string | undefined) => ({
+  name: NAME,
+  html({ value }: { value: string }, { fileURL }: { fileURL?: URL }) {
+    const page = pageOf(fileURL);
+    const other = page === undefined ? undefined : value.match(/<[^>]*>?/g)?.find((tag) => !OURS.test(tag));
+    if (other) throw new Error(`The page ${page} has ${other}, and that is not from us. Look for it in the comments of the code.`);
+  },
 });
 
 /** What a page has that it may not have, or nothing. It is read as a browser reads it: inside a whole document, with something after it. */
-export function stranger(html: string, assets = '/_astro/'): string | undefined {
+export function stranger(html: string, assets: Assets = { js: '/_astro/', css: '/_astro/' }): string | undefined {
   const OWN = own(assets);
   const document = fromHtml(`<!doctype html><html><head></head><body><main>${html}</main><footer></footer></body></html>`) as Node;
   const root = document.children!.find(({ tagName }) => tagName === 'html')!;
@@ -30,7 +46,7 @@ export function stranger(html: string, assets = '/_astro/'): string | undefined 
   for (const { tagName, properties = {} } of [root, body]) for (const property of Object.keys(properties)) return `<${tagName} ${property}>`;
   const [main, footer, ...more] = body.children!;
   if (footer?.tagName !== 'footer' || footer.children!.length || more.length) return 'an element that does not end, or an end without its beginning';
-  const all: Node[] = [...root.children![0]!.children!, ...main!.children!];
+  const all: Node[] = [...main!.children!];
   for (let node; (node = all.pop()); ) {
     all.push(...(node.children ?? []));
     const { type, tagName = '', properties = {} } = node;

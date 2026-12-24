@@ -13,7 +13,12 @@ export interface Owners {
 export function nameFinder(book: Book, owners: Owners) {
   const byName = new Map<string, Entry[]>();
   for (const entry of book.entries) for (const name of new Set([entry.name, ...entry.also.map((one) => one.name)])) byName.set(name, [...(byName.get(name) ?? []), entry]);
-  const the = (name: string) => { const all = byName.get(name) ?? []; return all.length === 1 ? all[0] : undefined; };
+  const the = (name: string): Entry | undefined => {
+    const all = byName.get(name) ?? [];
+    // `const Mode` and `type Mode` of one door are one name for a reader. The page of the value is the one to begin with, and it leads to the other.
+    const values = all.length === 2 && all[0]!.door === all[1]!.door ? all.filter(({ label }) => label !== 'Type') : [];
+    return all.length === 1 ? all[0] : values.length === 1 ? values[0] : undefined;
+  };
   for (const name of [...owners.main, ...Object.values(owners.words)]) if (!the(name)) throw new Error(`${name} is not one name of ${book.name}.`);
   const member = (entry: Entry, name: string, only?: number): Place | undefined => {
     const found = members(entry.node).find((one) => one.name === name && (only === undefined || one.kind === only));

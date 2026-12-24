@@ -86,7 +86,7 @@ export interface Reference extends Site {
   firstNames(door: string): readonly string[];
 }
 
-const slashed = (path: string) => `/${path.split('/').filter(Boolean).map((part) => `${part}/`).join('')}`;
+export const slashed = (path: string) => `/${path.split('/').filter(Boolean).map((part) => `${part}/`).join('')}`;
 
 /** Each door has its row, and each name in a row is a name of that door. */
 function checkDoors(book: Book, rows: readonly DoorInfo[]) {
@@ -99,8 +99,19 @@ function checkDoors(book: Book, rows: readonly DoorInfo[]) {
   for (const { name } of book.doors) if (!rows.some(({ door }) => door === name)) throw new Error(`\`doors\` says nothing about "${name}".`);
 }
 
+/** What a site has to say, and what each of it is. */
+const NEEDED = { json: 'what TypeDoc wrote', site: 'the address of the host, such as https://me.github.io', doors: 'the doors of the package', source: 'where a line of the code can be read' } as const;
+function checkOptions(options: Options) {
+  for (const [name, what] of Object.entries(NEEDED)) if (!options[name as keyof typeof NEEDED]) throw new Error(`createReference() needs \`${name}\`: ${what}.`);
+  if (!URL.canParse(options.site)) throw new Error(`\`site\` is "${options.site}", and it must be a whole address, such as https://me.github.io.`);
+}
+
+/** The name that a list means. There nobody writes an ordinary word, so `counter` is a name also without its brackets. */
+export const listed = (find: NameFinder, call: string) => find(call) ?? find(`${call}()`);
+
 export function createReference(options: Options): Reference {
-  const book = readBook(options.json);
+  checkOptions(options);
+  const book = readBook(options.json, options.doors.length === 1 ? options.doors[0]!.door : undefined);
   checkDoors(book, options.doors);
   const base = slashed(options.base ?? '/');
   const path = slashed(options.path ?? 'api').slice(1, -1);
@@ -112,7 +123,11 @@ export function createReference(options: Options): Reference {
   const features = (options.features ?? []).map(({ name, href, api: calls }) => ({
     link: { title: name, href },
     // A method is on the page of its class, and a class can belong to many features.
-    entries: new Set(calls.flatMap(({ call, of = [] }) => [call, ...of]).flatMap((one) => { const place = find(one); return place && !place.anchor ? [place.entry] : []; })),
+    entries: new Set(calls.flatMap(({ call, of = [] }) => [call, ...of]).flatMap((one) => {
+      const place = listed(find, one);
+      if (!place) throw new Error(`The feature "${name}" has "${one}", and ${book.name} has no such name, or more than one.`);
+      return place.anchor ? [] : [place.entry];
+    })),
   }));
   const site: Site = {
     book,

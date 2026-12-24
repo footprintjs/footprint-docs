@@ -1,13 +1,14 @@
 /** The page of a door, and the page of all doors, as Markdown. */
 import type { Again, Book, Door } from './book.ts';
-import { markdown, summary } from './comment.ts';
+import { indented, inTicks } from './code.ts';
 import { lineOf, type Site } from './page.ts';
+import { teller } from './tell.ts';
 import type { Foreign } from './typedoc.ts';
 
 const GROUPS = [['Functions', 'Function'], ['Classes', 'Class'], ['Types', 'Type'], ['Values', 'Value']] as const;
 const byName = (a: Again, b: Again) => a.name.localeCompare(b.name, 'en');
 /** All that a door hands out, each with the name that it has there. */
-export const handsOut = ({ entries, again }: Door): Again[] => [...entries.map((entry) => ({ name: entry.name, title: entry.title, entry })), ...again];
+export const handsOut = ({ entries, again }: Door): Again[] => [...entries.map((entry) => ({ name: entry.name, title: entry.title, entry, node: entry.node })), ...again];
 
 /** The entries of a door with these names. A type may have the name of a value: the value is the one to begin with. */
 export const named = (door: Door, names: string[]): Again[] =>
@@ -17,17 +18,22 @@ export const named = (door: Door, names: string[]): Again[] =>
 export function doorPage(door: Door, names: string[], { book, href, plain }: Pick<Site, 'book' | 'href' | 'plain'>): string {
   const all = handsOut(door);
   const linkOf = (target: number | Foreign) => { const place = typeof target === 'number' ? book.place(target) : undefined; return place && href(place.entry.at, place.anchor); };
-  const row = ({ name, title, entry }: Again) => {
-    const [line, from] = [lineOf(entry, plain), entry.door === door.name ? '' : ` Its home is \`${entry.door}\`${name === entry.name ? '' : `, where its name is \`${entry.name}\``}.`];
-    return `- [\`${title}\`](${href(entry.at)})${line || from ? ` ${line}${from}` : ''}`;
+  const say = teller(linkOf, plain);
+  const row = ({ name, title, entry, node }: Again) => {
+    // A name that is handed out again may have a comment of its own there, and no page has it.
+    const own = node === entry.node ? [] : [...say.summaries(node), ...say.rest(node)];
+    const [line, from] = [lineOf(entry, plain), entry.door === door.name ? '' : ` Its home is \`${entry.door}\`${name === entry.name ? '' : `, where its name is ${inTicks(entry.name)}`}.`];
+    return `- [${inTicks(title)}](${href(entry.at)})${line || from ? ` ${line}${from}` : ''}${own.length ? indented(`\n\n${own.join('\n\n')}`) : ''}`;
   };
   const first = named(door, names);
   const values = first.filter(({ entry }) => entry.label !== 'Type').slice(0, 3).map(({ name }) => name);
-  const about = markdown(summary(door.node.comment), linkOf, plain);
+  const about = [...say.summaries(door.node), ...say.rest(door.node, { placed: ['@example'] })].join('\n\n');
+  const examples = say.tags(door.node, '@example');
   const framed = (look: string, rows: string) => (plain ? rows : `<div class="ref-names ref-${look}">\n\n${rows}\n\n</div>`);
   return `${[
     about,
     ...(values.length && !about.includes('```') ? [`\`\`\`ts\nimport { ${values.join(', ')} } from '${door.name}';\n\`\`\``] : []),
+    ...(examples.length ? ['## Example', ...examples] : []),
     ...(first.length && all.length > 8 ? ['## Start here', framed('start', first.map(row).join('\n'))] : []),
     ...GROUPS.flatMap(([title, label]) => {
       const group = all.filter(({ entry }) => entry.label === label).sort(byName);

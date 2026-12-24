@@ -9,7 +9,7 @@ import { toMarkdown } from '../src/core/write.ts';
 import { file, read } from './typedoc.mjs';
 
 test('a library with every shape once has the pages that a person has read and found right', async () => {
-  const book = readBook(await read('small', [file('library/first.ts'), file('library/second.ts')], file('library/tsconfig.json')));
+  const book = readBook(await read('small', ['first', 'second', 'third'].map((name) => file(`library/${name}.ts`)), file('library/tsconfig.json'), { excludeProtected: false }));
   const site = {
     book, plain: true, uses: () => [], mark: () => undefined,
     href: (at, anchor) => `/${at}/${anchor ? `#${anchor}` : ''}`,

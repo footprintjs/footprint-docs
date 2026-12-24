@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { words } from '../src/cards/words.ts';
-import { breakable, cardOf, marked } from '../src/index.ts';
+import { breakable, cardOf, createReference, marked } from '../src/index.ts';
 import { reference } from './shop.mjs';
+import { file, read } from './typedoc.mjs';
 
 const card = (call, more = {}) => cardOf({ call, ...more }, reference);
 const RETRY = { of: ['RetryOptions'], first: ['what', 'attempts'] };
@@ -40,11 +41,12 @@ test('an option is needed when nobody can leave it out', () => {
 });
 
 test('options that stand right in the brackets are told one by one', () => {
-  assert.deepEqual(card('print()').first.map(({ name, type, line }) => [name, type, line]), [['receipt', 'Receipt', 'What stands on it.'], ['ink', 'string', 'The ink.'], ['wide', 'boolean', 'Wide paper.'], ['extra', 'object', '']]);
+  // `ink` must be there when there are options, and there may be none.
+  assert.deepEqual(card('print()').first.map(({ name, type, line, needed }) => [name, type, line, needed]), [['receipt', 'Receipt', 'What stands on it.', true], ['ink', 'string', 'The ink.', false], ['wide', 'boolean', 'Wide paper.', false], ['extra', 'object', '', false]]);
 });
 
 test('a call with a long tail of options leads to all of them', () => {
-  const { more, others } = card('shop.sell()', { of: ['RetryOptions'], first: ['what'], rest: 'RetryOptions' });
+  const { more, others } = card('shop.sell()', { ...RETRY, rest: 'RetryOptions' });
   assert.deepEqual([more, others], [[], '/shop/api/shop/interfaces/RetryOptions/']);
 });
 
@@ -53,6 +55,9 @@ test('a mistake in the list stops the build, and says where it is', () => {
   assert.throws(() => card('sell()', { of: ['RetryOptions'], first: ['tries'] }), /"sell\(\)" has no option "tries"\. It has: what, /);
   assert.throws(() => card('sell()', { of: ['Receipt'] }), /"sell\(\)" takes nothing that is made of "Receipt"/);
   assert.throws(() => card('Listener', { of: ['NoSuchType'] }), /"Listener" takes its options from "NoSuchType", and the reference does not know that/);
+  // An option that nobody can leave out may not hide behind "more options".
+  assert.throws(() => card('sell()', { of: ['RetryOptions'], first: ['what'] }), /"sell\(\)" needs attempts, and `first` does not say so\./);
+  assert.throws(() => card('new print()'), /has "new print\(\)", and nobody can make one with `new`/);
   assert.throws(() => card('print()', { rest: 'NoSuchType' }), /leaves its other options to "NoSuchType"/);
 });
 
@@ -65,6 +70,14 @@ test('a type is told in a word or two', () => {
   for (const [one, expected] of [
     [undefined, ''],
     [basic('unknown'), 'any value'],
+    [basic('any'), 'any value'],
+    [literal({ value: '1', negative: true }), '-1n'],
+    [{ type: 'typeOperator', operator: 'keyof', target: type('X') }, 'name of a field of X'],
+    [{ type: 'templateLiteral', head: 'x-', tail: [] }, 'string'],
+    [{ type: 'tuple', elements: [] }, 'list'],
+    [{ type: 'predicate', name: 'value' }, 'boolean'],
+    [{ type: 'conditional', trueType: basic('string'), falseType: basic('number') }, 'string or number'],
+    [type('Extract', { typeArguments: [type('X'), basic('string')] }), 'string'],
     [union(basic('undefined'), basic('string')), 'string'],
     [union(literal(false), literal(true), basic('number')), 'number or boolean'],
     [union(literal('inline'), literal('deferred')), "'inline' or 'deferred'"],
@@ -83,6 +96,49 @@ test('a type is told in a word or two', () => {
     [known('print'), 'function'],
     [{ type: 'indexedAccess', objectType: known('Receipt'), indexType: literal('payer') }, "'guest' or 'member'"],
   ]) assert.equal(words(one, reference.book, [{ name: 'T' }, { name: 'L', type: basic('object') }]), expected);
+});
+
+const json = await read('its-package', [file('kettle/kettle.ts')], file('kettle/tsconfig.json'));
+// With one entry point TypeDoc does not write its name, so the only row of `doors` says it.
+const kettles = createReference({ json, site: 'https://a.dev', doors: [{ door: 'kettle', job: 'Tea.', names: ['brew'] }], source: (title) => ({ title, href: 'https://code.dev/' }) });
+const said = (call, more = {}) => { const { name, door, first } = cardOf({ call, ...more }, kettles); return [name, door, first.map((one) => `${one.name}: ${one.type}${one.needed ? ', needed' : ''}`).join('; ')]; };
+
+test('the options of a class are the ones of its constructor, however the list writes it', () => {
+  const of = ['KettleOptions'];
+  const its = 'label: string; size: number, needed';
+  assert.deepEqual(said('new Kettle()', { of }), ['new Kettle()', 'kettle', its]);
+  assert.deepEqual(said('new Kettle(options)', { of }), ['new Kettle()', 'kettle', its]);
+  assert.deepEqual(said('Kettle', { of }), ['Kettle', 'kettle', its]);
+  assert.deepEqual(said('Kettle.constructor'), ['new Kettle()', undefined, 'options: KettleOptions, needed']);
+  // A constructor without words of its own makes what its class says.
+  assert.equal(cardOf({ call: 'new Kettle()' }, kettles).line, 'A kettle. It has a constructor without words.');
+});
+
+test('with more than one way to call it, an option is needed when each way takes it', () => {
+  assert.equal(said('pour()')[2], 'from: string or number, needed; most: number');
+  assert.equal(said('pour(from, most)')[2], said('pour()')[2]);
+  assert.equal(said('open()')[2], 'path: string; url: URL');
+});
+
+test('a parameter that is taken apart right there has a name that somebody can read', () => {
+  assert.equal(said('brew()')[2], 'options: KettleOptions, needed');
+  assert.equal(said('brew()', { of: ['KettleOptions'] })[2], 'label: string; size: number, needed');
+  assert.equal(said('odd()')[2], 'field: name of a field of KettleOptions, needed; id: string, needed; many: 1n, needed; two: list, needed; is: function, needed');
+});
+
+test('options right in the brackets are needed one by one', () => {
+  assert.equal(said('steep()')[2], 'milk: boolean; minutes: number, needed');
+});
+
+test('in the list a name is a name, also one that looks like a word, and a value goes before a type with the same name', () => {
+  assert.deepEqual([said('counter')[0], said('Mode')[0], cardOf({ call: 'Mode' }, kettles).href], ['counter', 'Mode', '/api/kettle/variables/Mode/']);
+});
+
+test('the marks of Markdown are no letters on a card', () => {
+  assert.equal(marked(cardOf({ call: 'Kettle.heat()' }, kettles).line), 'Heats it to <strong>so many</strong> degrees. See the guide &copy; <code>a &lt; b</code>.');
+  assert.equal(marked('_One_, *two* and __three__, but snake_case_names and 2*3*4'), '<em>One</em>, <em>two</em> and <strong>three</strong>, but snake_case_names and 2*3*4');
+  assert.equal(marked('``a ` b`` and <https://a.dev/x>'), '<code>a ` b</code> and https://a.dev/x');
+  assert.equal(marked('[<img src=x>](/a) & <b onclick=x()>'), '&lt;img src=x&gt; &amp; &lt;b onclick=x()&gt;');
 });
 
 test('a line of a comment is text, and only its code is code', () => {

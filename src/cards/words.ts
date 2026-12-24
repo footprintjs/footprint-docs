@@ -13,9 +13,16 @@ export function words(type: Type | undefined, book: Book, letters: readonly Node
   if (!type) return '';
   switch (type.type) {
     case 'intrinsic': return type.name === 'any' || type.name === 'unknown' ? 'any value' : type.name;
-    case 'literal': return typeof type.value === 'string' ? `'${type.value}'` : String(type.value);
+    case 'literal': {
+      const { value } = type;
+      return typeof value === 'string' ? `'${value}'` : value && typeof value === 'object' ? `${value.negative ? '-' : ''}${value.value}n` : String(value);
+    }
+    case 'templateLiteral': return 'string';
+    case 'predicate': return 'boolean';
+    case 'tuple': return 'list';
+    case 'conditional': return words({ type: 'union', types: [type.trueType, type.falseType] }, book, letters);
     case 'array': return `list of ${words(type.elementType, book, letters)}`;
-    case 'typeOperator': return words(type.target, book, letters);
+    case 'typeOperator': return type.operator === 'keyof' ? `name of a field of ${words(type.target, book, letters)}` : words(type.target, book, letters);
     case 'reflection': return type.declaration.signatures?.length ? 'function' : 'object';
     case 'union': {
       const all = [...new Set(type.types.filter((one) => !isNothing(one)).map((one) => words(one, book, letters)))];

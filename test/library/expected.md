@@ -65,6 +65,44 @@ The door beside it.
 
 ---
 
+# third
+
+What people write in a comment, and what is easy to lose or to tell wrongly.
+
+**See also:** The door beside it.
+
+## Example
+
+**Take one**
+
+```ts
+new Pot({ size: 1 });
+```
+
+## Functions
+
+- [`brew()`](/third/functions/brew/) It takes its options apart.
+- [`close()`](/third/functions/close/) Closes it with `--force`.
+- [`serve()`](/third/functions/serve/) The type of its options has a page of its own.
+
+## Classes
+
+- [`Pot`](/third/classes/Pot/) A pot.
+
+## Types
+
+- [`PotOptions`](/third/interfaces/PotOptions/) The rules of a pot.
+- [`Right`](/third/types/Right/) Code that stands to the right.
+- [`Shelf`](/third/interfaces/Shelf/) What it says about the pots, each with its name.
+- [`Strength`](/third/types/Strength/) How strong it is.
+
+## Values
+
+- [`count`](/third/variables/count/) How many pots there are.
+- [`LIMIT`](/third/variables/LIMIT/) Where the tea stands.
+
+---
+
 # Outcome
 
 Type from `first`
@@ -937,3 +975,309 @@ const defaults: Partial<Policy>
 ```
 
 In the code: [second.ts](/code/second.ts)
+
+---
+
+# Pot
+
+Class from `third`
+
+A pot.
+
+```ts
+import { Pot } from 'third';
+```
+
+## Constructor
+
+### `new Pot()`
+
+```ts
+new Pot(options: PotOptions): Pot
+```
+
+Makes one.
+
+- `options`: `PotOptions`. What to make.
+
+## Methods
+
+### `pour()`
+
+```ts
+pour(): void
+```
+
+Pours.
+
+**See also:**
+
+- [`Pot.warm`](/third/classes/Pot/#warm)
+- [The guide](https://a.dev/guide)
+
+**Remarks:**
+
+- First this.
+- Then that.
+
+### `warm()`
+
+```ts
+protected warm(): void
+```
+
+Only for a class that is made from this one.
+
+## Properties
+
+### `lid`
+
+`boolean` (protected, starts as `true`)
+
+The same for a field.
+
+### `label`
+
+`string`
+
+What it says.
+
+- `to`: `string | number` (to set it)
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
+# PotOptions
+
+Type from `third`
+
+The rules of a pot.
+
+```ts
+import type { PotOptions } from 'third';
+```
+
+## Properties
+
+### ``` a``b ```
+
+`string` (optional)
+
+A name with two ticks.
+
+### `filling`
+
+`object` (optional)
+
+What is in it. It has a default of more than one line.
+
+**Default:**
+
+```ts
+{ front: 'tea',
+  back: 'more <b>tea</b>' }
+```
+
+### `most`
+
+`number` (optional)
+
+It has a default that is a name.
+
+**Default:** [`LIMIT`](/third/variables/LIMIT/)
+
+### `size`
+
+`number`
+
+How much goes in.
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
+# Shelf
+
+Type from `third`
+
+What it says about the pots, each with its name.
+
+```ts
+import type { Shelf } from 'third';
+```
+
+## Definition
+
+```ts
+interface Shelf
+```
+
+Its properties:
+
+```ts
+readonly [name: string]: { size: number }
+```
+
+One pot.
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
+# Right
+
+Type from `third`
+
+Code that stands to the right.
+
+Map<string, number>
+
+```ts
+import type { Right } from 'third';
+```
+
+## Definition
+
+```ts
+type Right = string
+```
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
+# Strength
+
+Type from `third`
+
+How strong it is.
+
+```ts
+import type { Strength } from 'third';
+```
+
+## Definition
+
+```ts
+type Strength = 'weak' | 'strong'
+```
+
+- `'weak'`. For the evening.
+- `'strong'`. For the morning.
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
+# count
+
+Value from `third`
+
+How many pots there are. It changes.
+
+```ts
+import { count } from 'third';
+```
+
+## Definition
+
+```ts
+let count: number
+```
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
+# LIMIT
+
+Value from `third`
+
+Where the tea stands.
+
+```ts
+import { LIMIT } from 'third';
+```
+
+## Definition
+
+```ts
+const LIMIT: 3
+```
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
+# brew()
+
+Function from `third`
+
+It takes its options apart.
+
+```ts
+import { brew } from 'third';
+```
+
+## Definition
+
+```ts
+brew(size: PotOptions, html?: string): void
+```
+
+## Parameters
+
+- `size`: `PotOptions`. How much.
+- `html`: `string` (optional, default `` '`<img src=x>`' ``). What it says when there is none.
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
+# close()
+
+Function from `third`
+
+Closes it with `--force`. The end is missing here:
+
+```ts
+close();
+```
+
+```ts
+import { close } from 'third';
+```
+
+## Definition
+
+```ts
+close(): void
+```
+
+In the code: [third.ts](/code/third.ts)
+
+---
+
+# serve()
+
+Function from `third`
+
+The type of its options has a page of its own.
+
+```ts
+import { serve } from 'third';
+```
+
+## Definition
+
+```ts
+serve(options: PotOptions): void
+```
+
+## Parameters
+
+- `options`: `PotOptions`. What to make.
+- `options.size`. Here at least 2.
+
+In the code: [third.ts](/code/third.ts)

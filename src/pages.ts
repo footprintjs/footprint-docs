@@ -1,8 +1,9 @@
 /** All pages of a reference: for a site as Markdown with a few elements of HTML, and for an AI as plain text. */
+import { marked } from './cards/marked.ts';
 import { bare, firstSentence } from './core/comment.ts';
 import { doorPage, everything, named } from './core/door.ts';
 import { lineOf, pageOf } from './core/page.ts';
-import { toMarkdown } from './core/write.ts';
+import { link, toMarkdown } from './core/write.ts';
 import { countOf, type Reference } from './reference.ts';
 
 export interface Page {
@@ -17,16 +18,16 @@ export interface Page {
 
 function overview(reference: Reference): string {
   const { book, href, api, options, firstNames } = reference;
-  const card = (name: string, to: string, count: string, job: string, names = '') => `<li><a class="ref-door" href="${to}"><b>${name}</b></a>${count}<p>${job}</p>${names}</li>`;
+  const card = (name: string, to: string, count: string, job: string, names = '') => `<li><a class="ref-door" href="${to}"><b>${marked(name)}</b></a>${count}<p>${marked(job)}</p>${names}</li>`;
   const doors = options.doors.map(({ door: name, job }) => {
     const door = book.doors.find((one) => one.name === name)!;
-    const first = named(door, [...firstNames(name)]).slice(0, 4).map(({ title, entry }) => `<a href="${href(entry.at)}"><code>${title}</code></a>`);
-    return card(name, href(door.at), ` <span class="ref-note">${countOf(door)} names</span>`, job, `<p class="ref-first">${first.join(' ')}</p>`);
+    const first = named(door, [...firstNames(name)]).slice(0, 4).map(({ title, entry }) => `<a href="${href(entry.at)}"><code>${marked(title)}</code></a>`);
+    return card(name, href(door.at), ` <span class="ref-note">${countOf(door)} ${countOf(door) === 1 ? 'name' : 'names'}</span>`, job, `<p class="ref-first">${first.join(' ')}</p>`);
   });
   const others = (options.neighbours ?? []).map(({ name, job, href: to }) => card(name, to, '', job));
   return `Every name that you can import, on a page of its own. The pages are made from the code, so they always say what the code says.
 
-Looking for one name? Type it in the search at the top.${options.begin ? ` New here? Begin with the [${options.begin.title}](${options.begin.href}).` : ''}
+Looking for one name? Type it in the search at the top.${options.begin ? ` New here? Begin with the ${link(options.begin, true)}.` : ''}
 
 <ul class="ref-doors">${[...doors, ...others].join('')}</ul>
 

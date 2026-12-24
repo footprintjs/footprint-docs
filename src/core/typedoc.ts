@@ -7,7 +7,8 @@ export type Part =
   /** What stands in the round brackets of `[guide](../x.md)`, and of `list[i](x)`. */
   | { kind: 'relative-link'; text: string }
   | { kind: 'inline-tag'; tag: string; text: string; target?: number | string | Foreign };
-export interface Tag { tag: string; content: Part[] }
+/** `name`: the title of an `@example`, or which one a `@param` is about. */
+export interface Tag { tag: string; name?: string; content: Part[] }
 export interface Comment { summary?: Part[]; blockTags?: Tag[]; modifierTags?: string[] }
 /** A name of another package, or one of this package that no door hands out. */
 export interface Foreign { packageName: string; packagePath: string; qualifiedName: string }
@@ -15,9 +16,10 @@ export interface Foreign { packageName: string; packagePath: string; qualifiedNa
 export type Type =
   | { type: 'intrinsic' | 'unknown'; name: string }
   | { type: 'literal'; value: string | number | boolean | null | { value: string; negative: boolean } }
-  | { type: 'reference'; name: string; target?: number | Foreign; typeArguments?: Type[]; refersToTypeParameter?: boolean }
+  | { type: 'reference'; name: string; target?: number | Foreign; typeArguments?: Type[]; refersToTypeParameter?: boolean; /** What `@param options.name` says. */ highlightedProperties?: Record<string, Part[]> }
   | { type: 'array'; elementType: Type }
-  | { type: 'union' | 'intersection'; types: Type[] }
+  /** `elementSummaries`: the comments on its members, in the same order. */
+  | { type: 'union' | 'intersection'; types: Type[]; elementSummaries?: (Part[] | null)[] }
   | { type: 'tuple'; elements?: Type[] }
   | { type: 'namedTupleMember'; name: string; isOptional: boolean; element: Type }
   | { type: 'optional' | 'rest'; elementType: Type }

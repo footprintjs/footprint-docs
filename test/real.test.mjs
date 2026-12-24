@@ -11,10 +11,11 @@ import { fromHtml } from 'hast-util-from-html';
 import { createSatteriMarkdownProcessor } from '@astrojs/markdown-satteri';
 import ts from 'typescript';
 import { createReference, pagesOf } from '../src/index.ts';
+import { doorPage } from '../src/core/door.ts';
 import { pageOf } from '../src/core/page.ts';
 import { plain } from '../src/core/print.ts';
 import { toMarkdown } from '../src/core/write.ts';
-import { stranger } from '../src/starlight/guard.ts';
+import { onlyOurs, stranger } from '../src/starlight/guard.ts';
 import { file, read } from './typedoc.mjs';
 
 async function library(name, least) {
@@ -36,25 +37,40 @@ const membersOf = (node) => node.children ?? node.type?.declaration?.children ??
 const isInherited = ({ inheritedFrom }) => inheritedFrom?.target >= 0;
 const KIND = { constructor: 512, property: 1024, method: 2048, newSignature: 16384, accessor: 262144 };
 
-for (const { name, all, least } of libraries) test(`${name}: each comment of the code is on its page`, () => {
+for (const { name, reference, all, least } of libraries) test(`${name}: each comment of the code is on its page`, () => {
   /** Only letters and digits, because a page may set the same words in another way. */
   const words = (text) => text.replace(/^```\w*$/gm, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const said = (parts) => words(parts.map((part) => (part.kind === 'inline-tag' ? part.text.replace(/^import\(.*\)\./, '') : part.text)).join(''));
+  const pageOfWords = (text) => words(text.replace(/\[`?([^\]]*?)`?\]\([^)\s]*\)/g, '$1'));
   let count = 0;
   const lost = [];
-  for (const { entry, blocks } of all) {
-    const page = words(toMarkdown(blocks, { rich: false }).replace(/\[`?([^\]]*?)`?\]\([^)\s]*\)/g, '$1'));
+  /** Everything that a comment can say about this part and about each part of it. */
+  function look(at, page, start, isDoor = false) {
+    const has = (node, parts) => { if (parts?.length) { count++; if (!page.includes(said(parts))) lost.push(`${at}, ${node.name}: ${said(parts)}`); } };
     const walk = (node) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) return node.forEach(walk);
       if (isInherited(node)) return;
-      const { summary = [], blockTags = [], modifierTags = [] } = node.comment ?? {};
-      for (const parts of [summary, ...blockTags.filter(({ tag }) => !['@category', '@group', '@module'].includes(tag)).map(({ content }) => content)])
-        if (parts.length) { count++; if (!page.includes(said(parts))) lost.push(`${entry.at}, ${node.name}: ${said(parts)}`); }
-      for (const tag of modifierTags) if (!page.toLowerCase().includes(words(tag.replace(/(?<=\p{Ll})(?=\p{Lu})/gu, ' ')).toLowerCase())) lost.push(`${entry.at}, ${node.name}: ${tag}`);
-      for (const [key, value] of Object.entries(node)) if (key !== 'comment' && key !== 'sources') walk(value);
+      const { summary, blockTags = [], modifierTags = [] } = node.comment ?? {};
+      has(node, summary);
+      for (const { tag, name: title, content } of blockTags) {
+        if (['@category', '@group', '@module'].includes(tag)) continue;
+        has(node, content);
+        if (title) has(node, [{ kind: 'text', text: title }]);
+      }
+      // The words on the members of a union, and the ones of `@param options.size`.
+      for (const parts of [...(node.elementSummaries ?? []), ...Object.values(node.highlightedProperties ?? {})]) has(node, parts);
+      for (const tag of modifierTags) if (!page.toLowerCase().includes(words(tag.replace(/(?<=\p{Ll})(?=\p{Lu})/gu, ' ')).toLowerCase())) lost.push(`${at}, ${node.name}: ${tag}`);
+      for (const [key, value] of Object.entries(node)) if (!['comment', 'sources', 'elementSummaries', 'highlightedProperties'].includes(key) && !(isDoor && key === 'children' && node === start)) walk(value);
     };
-    walk(entry.node);
+    walk(start);
+  }
+  for (const { entry, blocks } of all) look(entry.at, pageOfWords(toMarkdown(blocks, { rich: false })), entry.node);
+  for (const door of reference.book.doors) {
+    const page = pageOfWords(doorPage(door, [], reference.inText));
+    look(door.at, page, door.node, true);
+    // A name that is handed out again may have a comment of its own there.
+    for (const { node } of door.again) look(door.at, page, node);
   }
   assert.deepEqual(lost, []);
   assert.ok(count > least.comments, `only ${count} comments`);
@@ -102,7 +118,7 @@ for (const { name, all } of libraries) test(`${name}: a member says what the cod
       if (member.kind === KIND.property || member.kind === KIND.accessor) {
         const { getSignature: get, setSignature: set } = member;
         const expected = { static: isStatic, abstract: isAbstract, 'read only': isReadonly || (!!get && !set), 'write only': !!set && !get, optional: isOptional };
-        for (const [note, is] of Object.entries(expected)) assert.equal(next.notes.includes(note), is, `${where}: ${note}`);
+        for (const [note, is] of Object.entries(expected)) assert.equal(next.notes.some(({ word }) => word === note), is, `${where}: ${note}`);
         seen.optionalField += isOptional; seen.readonly += isReadonly;
       }
     }
@@ -115,7 +131,7 @@ for (const { name, all } of libraries) test(`${name}: a member says what the cod
 test('the two libraries have a member of each kind', () => assert.ok(Object.values(seen).every(Boolean), JSON.stringify(seen)));
 
 for (const { name, reference } of libraries) test(`${name}: each finished page has only what a page may have, and each link in it leads to a page that is there`, async () => {
-  const processor = await createSatteriMarkdownProcessor({});
+  const processor = await createSatteriMarkdownProcessor({ mdastPlugins: [onlyOurs(() => name)] });
   const pages = pagesOf(reference);
   const places = new Map();
   const links = [];

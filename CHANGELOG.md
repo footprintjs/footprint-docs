@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-The first version. It was a part of the footprintjs website before, and gives that site the same pages.
+The first version. It was a part of the footprintjs website before.
 
 - `footprint-docs`: `createReference()`, `pagesOf()`, `listOf()` and `cardOf()`, for any framework.
 - `footprint-docs/starlight`: the pages on a site made with Astro and Starlight, with links from every text to the names that it mentions.

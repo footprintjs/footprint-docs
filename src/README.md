@@ -17,7 +17,12 @@ The parts of `core/`, in the order in which they work:
 | `book.ts` | All names, the door of each one and its address. |
 | `outline.ts` | The headings of a page and their anchors. |
 | `print.ts`, `type.ts` | A type as text that knows where it may be broken. |
-| `comment.ts` | A comment of the code as Markdown. |
+| `code.ts` | A piece of code in Markdown, with marks of our own, so that it ends where we say. |
+| `letters.ts` | The words of a comment as Markdown that shows these letters, and makes nothing else of them. |
+| `where.ts` | Is a place in a comment in a list, in a table or in a piece of code? |
+| `comment.ts` | A comment of the code as Markdown, and its first sentences. |
+| `tell.ts` | What the comments of a name say: their words, and each tag with its own name. |
+| `items.ts` | What has words of its own inside a type: a field, a parameter, one of a few values. |
 | `page.ts` | What the page of a name says, piece by piece. |
 | `write.ts` | The pieces as Markdown: rich for a site, plain for an AI. |
 | `door.ts` | The page of a door, and the list of everything. |
@@ -28,8 +33,8 @@ The parts of `starlight/`:
 
 | File | One job |
 |---|---|
-| `loader.ts` | Gives the pages to the docs of the site. |
-| `guard.ts` | Reads each finished page as a browser does. Anything that is not ours stops the build. |
+| `loader.ts` | Gives the pages to the docs of the site. When the names are others, the finished guides are made again, because they have links to names. |
+| `guard.ts` | Looks at each piece of HTML that Markdown finds on a page of the reference, and then reads the finished page as a browser does. Anything that is not ours stops the build. |
 | `build.ts` | Links from every text to the names that it mentions, how loud these pages are in the search, and addresses from before. |
 | `routes.ts` | The plain text and the list of all names. |
 | `menu.ts` | Which item of the menu is marked. |

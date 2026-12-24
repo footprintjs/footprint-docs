@@ -1,0 +1,1 @@
+{ "extends": "../shop/tsconfig.json", "include": ["*.ts"] }

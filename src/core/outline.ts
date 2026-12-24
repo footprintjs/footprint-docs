@@ -19,6 +19,19 @@ export function tagged(node: Node, ...names: string[]): Tag[] {
   const all = comments(node).flatMap(({ blockTags = [] }) => blockTags.filter(({ tag }) => names.includes(tag)));
   return all.filter((one, i) => all.findIndex((other) => JSON.stringify(other) === JSON.stringify(one)) === i);
 }
+/** TypeDoc's name for one that is taken apart right there, as in `({ size })`, is a name that nobody wrote. */
+export const nameOf = (name: string) => (name === '__namedParameters' ? 'options' : name);
+/**
+ * A parameter in all the ways to call: what each of them says about it, and whether a call can do without it. It is `needed`
+ * when every way takes it, and `optional` when some way ends before it. When `open(path)` and `open(url)` are two ways, neither is true.
+ */
+export function parameter(node: Node, name: string): { all: Node[]; optional: boolean; needed: boolean } {
+  const ways = calls(node).map(({ parameters = [] }) => parameters);
+  const all = ways.flatMap((given) => given.filter((one) => one.name === name));
+  const at = Math.min(...ways.map((given) => given.findIndex((one) => one.name === name)).filter((found) => found >= 0));
+  const optional = ways.some(({ length }) => length <= at) || all.some(({ flags, defaultValue }) => flags?.isOptional || defaultValue !== undefined);
+  return { all, optional, needed: !optional && all.length >= ways.length && !all.some(({ flags }) => flags?.isRest) };
+}
 /** `[key: string]: unknown`: what a property may be that has no name of its own here. */
 export const anyName = (node: Node): Node[] => node.indexSignatures ?? (node.type?.type === 'reflection' ? (node.type.declaration.indexSignatures ?? []) : []);
 /** A member that another documented name has already. Its page tells about it. TypeDoc writes -1 for a name that no door hands out. */
@@ -53,7 +66,7 @@ export function outline(node: Node): Heading[] {
   section('Example', !!tagged(node, '@example').length);
   section('Definition', node.kind !== KIND.enum && (!isShape || !!node.flags?.isAbstract || !!calls(node).length || !!node.typeParameters?.length || !!node.extendedTypes?.length || !!node.implementedTypes?.length || !!anyName(node).length));
   section('Parameters', !!parameterNames(node).length);
-  section('Returns', calls(node).some(({ type }) => !isNothing(type)));
+  section('Returns', calls(node).some(({ type }) => !isNothing(type)) || !!tagged(node, '@returns').length);
   section('Throws', !!tagged(node, '@throws').length);
   section('Constructor', false, own(node, KIND.constructor));
   section('Methods', false, own(node, KIND.method));

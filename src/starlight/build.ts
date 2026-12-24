@@ -2,11 +2,12 @@
  * Three steps of the build. In every text of the docs, the name of a thing leads to its page. The search shows the guides
  * before the reference. And addresses that the site had before still work.
  */
-import type { AstroIntegration } from 'astro';
+import type { AstroConfig, AstroIntegration } from 'astro';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Reference } from '../reference.ts';
+import { slashed, type Reference } from '../reference.ts';
+import { onlyOurs } from './guard.ts';
 
 type Node = { type: string; tagName?: string };
 type Context = { fileURL?: URL; textContent(node: Node): string; parent(node: Node): Node | undefined; wrapNode(node: Node, parent: object): void };
@@ -14,11 +15,14 @@ type Context = { fileURL?: URL; textContent(node: Node): string; parent(node: No
 /** Here a link would be inside another one, or it would change a heading or a block of code. */
 const CLOSED = ['a', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'summary', 'button'];
 
+/** The place of a file in the folder of the reference: `tea/functions/brew`. */
+const placeOf = (path: string, file: URL | undefined) => file && decodeURIComponent(file.pathname).split(`/content/docs/${path}/`)[1]?.replace(/\.mdx?$/, '');
+
 /** A name is a link the first time that a section says it. */
 export const linkedNames = ({ book, find, href, api, path }: Reference) => {
   const homes = new Map(book.entries.map((entry) => [href(entry.at), entry]));
   let said = new Set<string>();
-  const page = ({ fileURL }: Context) => fileURL && `${api}${decodeURIComponent(fileURL.pathname).split(`/content/docs/${path}/`)[1]?.replace(/\.mdx?$/, '')}/`;
+  const page = ({ fileURL }: Context) => `${api}${placeOf(path, fileURL)}/`;
   return {
     name: 'linked-names',
     before() { said = new Set(); },
@@ -28,7 +32,7 @@ export const linkedNames = ({ book, find, href, api, path }: Reference) => {
         if (node.tagName === 'h2') { said = new Set(); return; }
         for (let up = context.parent(node); up; up = context.parent(up)) if (CLOSED.includes(up.tagName ?? '')) return;
         const here = page(context);
-        const place = find(context.textContent(node), homes.get(here ?? ''));
+        const place = find(context.textContent(node), homes.get(here));
         if (!place) return;
         const to = href(place.entry.at, place.anchor);
         if (said.has(to) || to === here) return;
@@ -51,7 +55,23 @@ export function quiet(html: string, isMarked: boolean): string {
 }
 
 /** The place on the page goes along, because the anchors have the same names. */
-const movedTo = (to: string, whole: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>This page has moved</title><link rel="canonical" href="${whole}"><meta name="robots" content="noindex"><script>location.replace(${JSON.stringify(to)}+location.hash)</script><meta http-equiv="refresh" content="0;url=${to}"></head><body><a href="${to}">This page has moved.</a></body></html>\n`;
+function movedTo(now: string, whole: string) {
+  const [to, all] = [now, whole].map((one) => one.replace(/[&<>"]/g, (letter) => `&#${letter.charCodeAt(0)};`));
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>This page has moved</title><link rel="canonical" href="${all}"><meta name="robots" content="noindex"><script>location.replace(${JSON.stringify(now).replaceAll('<', '\\u003c')}+location.hash)</script><meta http-equiv="refresh" content="0;url=${to}"></head><body><a href="${to}">This page has moved.</a></body></html>\n`;
+}
+
+type Steps = { hastPlugins: object[]; mdastPlugins: object[] };
+/** The steps of Astro's own Markdown processor. */
+export function stepsOf({ markdown }: Pick<AstroConfig, 'markdown'>): Steps {
+  const steps = (markdown.processor as unknown as { options?: Partial<Steps> } | undefined)?.options;
+  if (!steps?.hastPlugins || !steps.mdastPlugins) throw new Error('The reference needs the Markdown processor that Astro has by itself (Sätteri). This site has another one, because its Markdown has a remark or a rehype plugin.');
+  return steps as Steps;
+}
+/** Settings that would break the pages later, where nobody could say why. */
+function checkSite({ base, build }: AstroConfig, made: Reference) {
+  if (slashed(base) !== made.base) throw new Error(`\`base\` is ${slashed(base)} in astro.config, and ${made.base} in createReference(). They must be the same.`);
+  if (build.format !== 'directory') throw new Error(`The reference needs \`build.format: 'directory'\`, which Astro has by itself. This site has '${build.format}'.`);
+}
 
 export interface PagesOptions {
   reference(): Reference;
@@ -65,7 +85,12 @@ export function referencePages({ reference, moved }: PagesOptions): AstroIntegra
     name: 'reference-pages',
     hooks: {
       'astro:config:setup': ({ config }) => {
-        (config.markdown.processor as unknown as { options: { hastPlugins: object[] } }).options.hastPlugins.push(linkedNames(reference()));
+        const made = reference();
+        checkSite(config, made);
+        const { hastPlugins, mdastPlugins } = stepsOf(config);
+        const pages = new Set(['index', ...[...made.book.doors, ...made.book.entries].map(({ at }) => at)]);
+        mdastPlugins.push(onlyOurs((file) => { const place = placeOf(made.path, file); return place !== undefined && pages.has(place) ? `${made.path}/${place}` : undefined; }));
+        hastPlugins.push(linkedNames(made));
       },
       'astro:build:done': ({ dir }) => {
         if (existsSync(new URL('pagefind', dir))) throw new Error('The search has read the pages already. In astro.config, referencePages() must come before starlight().');

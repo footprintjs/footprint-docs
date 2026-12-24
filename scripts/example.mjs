@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,10 @@ const run = (command, args, cwd = dir) => execFileSync(command, args, { cwd, std
 mkdirSync(dir, { recursive: true });
 cpSync(join(root, 'example'), dir, { recursive: true });
 const [{ filename }] = JSON.parse(run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', dir], root));
+// This archive, and not the one that example/package.json names.
 run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', `./${filename}`]);
+// A guide that names something which the library does not have yet.
+writeFileSync(join(dir, 'site/content/docs/guides/later.md'), '---\ntitle: Later\n---\n\nThen `pour()`, and look at the `index()`.\n');
 run('npm', ['run', 'build']);
 
 const page = (path) => readFileSync(join(dir, 'dist', path), 'utf8');
@@ -41,5 +44,16 @@ assert.match(page('api/tea/functions/brew.md'), /^# brew\(\)\n/);
 assert.match(page('api/llms.txt'), /- \[brew\(\)\]\(https:\/\/tea\.example\/tea\/api\/tea\/functions\/brew\.md\)/);
 assert.match(page('api/functions/tea.brew.html'), /location\.replace\("\/tea\/api\/tea\/functions\/brew\/"/);
 assert.ok(existsSync(join(dir, 'dist/pagefind')), 'there is no search');
+assert.match(brew, /<h2 id="definition">[^]*?class="sl-anchor-link" href="#definition"/, 'the headings of a page have no links');
+assert.doesNotMatch(page('guides/later/index.html'), /href="\/tea\/api\/tea\/functions/);
+
+// Astro keeps a finished guide, and its links must be the ones of the names that there are now. `index` is a hard name for a page.
+appendFileSync(join(dir, 'library/tea.ts'), '\n/** Pours. */\nexport function pour(): void {}\n/** All teas. */\nexport function index(): void {}\n');
+run('npm', ['run', 'build']);
+const later = page('guides/later/index.html');
+for (const at of ['pour', 'index-']) {
+  assert.ok(later.includes(`<a href="/tea/api/tea/functions/${at}/">`), `after a second build the guide has no link to ${at}`);
+  assert.ok(existsSync(join(dir, `dist/api/tea/functions/${at}/index.html`)), at);
+}
 console.log(`The example is built and right${kept ? `: ${dir}` : ''}.`);
 if (!kept) rmSync(dir, { recursive: true });
