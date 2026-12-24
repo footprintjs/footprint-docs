@@ -1,24 +1,29 @@
 /**
  * The example as a reader would have it: a folder of its own, with this package from its archive. It is built, and then its
- * pages are looked at. `npm run example`, or `npm run example -- <folder>` to keep it there.
+ * pages are looked at. `npm run example`, or `npm run example -- <folder>` to keep it there. `--package <archive>` takes an
+ * archive that is there already, as the release does.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const kept = process.argv[2] && resolve(process.argv[2]);
+const { values, positionals } = parseArgs({ options: { package: { type: 'string' } }, allowPositionals: true });
+const kept = positionals[0] && resolve(positionals[0]);
 const dir = kept ?? mkdtempSync(join(tmpdir(), 'footprint-docs-example-'));
 const run = (command, args, cwd = dir) => execFileSync(command, args, { cwd, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' });
 
 mkdirSync(dir, { recursive: true });
 cpSync(join(root, 'example'), dir, { recursive: true });
-const [{ filename }] = JSON.parse(run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', dir], root));
-// This archive, and not the one that example/package.json names.
-run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', `./${filename}`]);
+let archive = 'package.tgz';
+if (values.package) copyFileSync(values.package, join(dir, archive));
+else [{ filename: archive }] = JSON.parse(run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', dir], root));
+// This archive, and not the version that example/package.json names.
+run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', `./${archive}`]);
 // A guide that names something which the library does not have yet.
 writeFileSync(join(dir, 'site/content/docs/guides/later.md'), '---\ntitle: Later\n---\n\nThen `pour()`, and look at the `index()`.\n');
 run('npm', ['run', 'build']);

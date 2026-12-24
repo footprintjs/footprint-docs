@@ -1,6 +1,6 @@
 {
   "name": "footprint-docs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "API docs that look like the rest of your site: TypeDoc reads the code, and this makes a page for every name, a card with the options of each call, and the same as plain text for an AI.",
   "type": "module",
   "license": "MIT",

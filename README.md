@@ -14,10 +14,8 @@ footprint-docs has two parts. The first one makes Markdown and data, and knows n
 
 ## Install
 
-It is not on npm yet. Install the archive of a release:
-
 ```sh
-npm install https://github.com/footprintjs/footprint-docs/releases/download/v0.1.0/footprint-docs-0.1.0.tgz
+npm install footprint-docs
 npm install --save-dev typedoc
 ```
 
@@ -99,5 +97,12 @@ npm run example  # packs it, installs it into the example, builds that site and 
 ```
 
 The tests read two real libraries from npm, [footprintjs](https://github.com/footprintjs/footPrint) and [foottrace](https://github.com/footprintjs/foottrace), and hold every page against what TypeDoc read. [`src/README.md`](src/README.md) says which file does what.
+
+### Release
+
+A pull request sets the new version in `package.json` and the lock file, and says in [`CHANGELOG.md`](CHANGELOG.md) what changed. After it is merged, a GitHub release with the tag `v` and that version starts [`publish.yml`](.github/workflows/publish.yml). It packs the files once, runs all checks on Node 24 and the example with that archive, and publishes the same archive on npm. No npm password or token is stored: npm trusts this workflow.
+
+- A pre-release does not go to npm. Changing it into a full release later does not start the workflow: delete the release and make a new one.
+- If only the job `Publish` failed, repair the cause and choose "Re-run failed jobs" within 7 days. If the tag or a file was wrong, delete the release and its tag, and make them again.
 
 MIT, by [Sanjay Krishna Anbalagan](https://www.linkedin.com/in/sanjay-krishna-anbalagan/)
