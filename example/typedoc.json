@@ -1,0 +1,7 @@
+{
+  "entryPoints": ["library/tea.ts", "library/kettle.ts"],
+  "tsconfig": "library/tsconfig.json",
+  "name": "tea",
+  "readme": "none",
+  "json": "api-docs.json"
+}
