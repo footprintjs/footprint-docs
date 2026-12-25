@@ -26,7 +26,11 @@
   "engines": {
     "node": ">=22.12"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "*.astro",
+    "*.css",
+    "./dist/starlight/copy.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -41,6 +45,7 @@
       "default": "./dist/starlight/menu.js"
     },
     "./starlight/Card.astro": "./dist/starlight/Card.astro",
+    "./starlight/CopyForAgent.astro": "./dist/starlight/CopyForAgent.astro",
     "./reference.css": "./reference.css",
     "./package.json": "./package.json"
   },
@@ -60,7 +65,12 @@
     "example": "npm run build && node scripts/example.mjs"
   },
   "dependencies": {
-    "hast-util-from-html": "^2.0.3"
+    "hast-util-from-html": "^2.0.3",
+    "hast-util-to-mdast": "^10.1.4",
+    "mdast-util-from-markdown": "^2.1.0",
+    "mdast-util-gfm": "^3.1.0",
+    "mdast-util-to-markdown": "^2.2.6",
+    "micromark-extension-gfm": "^3.0.0"
   },
   "peerDependencies": {
     "@astrojs/starlight": "^0.42.5",
@@ -77,6 +87,8 @@
   "devDependencies": {
     "@astrojs/markdown-satteri": "^0.5.1",
     "@astrojs/starlight": "^0.42.11",
+    "@types/hast": "^3.0.5",
+    "@types/mdast": "^4.0.4",
     "@types/node": "^22.20.8",
     "astro": "^7.5.3",
     "footprintjs": "^16.0.0",

@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,8 @@ const [{ filename }] = JSON.parse(run('npm', ['pack', '--json', '--ignore-script
 run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', `./${filename}`]);
 // A guide that names something which the library does not have yet.
 writeFileSync(join(dir, 'site/content/docs/guides/later.md'), '---\ntitle: Later\n---\n\nThen `pour()`, and look at the `index()`.\n');
+// A page with every part that a page of Starlight can have, and its text.
+copyFileSync(join(root, 'test/pages/parts.mdx'), join(dir, 'site/content/docs/guides/parts.mdx'));
 run('npm', ['run', 'build']);
 
 const page = (path) => readFileSync(join(dir, 'dist', path), 'utf8');
@@ -46,6 +48,16 @@ assert.match(page('api/functions/tea.brew.html'), /location\.replace\("\/tea\/ap
 assert.ok(existsSync(join(dir, 'dist/pagefind')), 'there is no search');
 assert.match(brew, /<h2 id="definition">[^]*?class="sl-anchor-link" href="#definition"/, 'the headings of a page have no links');
 assert.doesNotMatch(page('guides/later/index.html'), /href="\/tea\/api\/tea\/functions/);
+
+// The text of each page, for an AI agent. When Starlight writes one of its parts in another way, `parts.md` is not the same any more.
+assert.equal(page('guides/parts.md'), readFileSync(join(root, 'test/pages/parts.md'), 'utf8'));
+assert.equal(page('llms.txt'), readFileSync(join(root, 'test/pages/llms.txt'), 'utf8'));
+assert.match(brew, /<copy-for-agent [^>]*><a href="\/tea\/api\/tea\/functions\/brew\.md"[^>]*>/, 'a page of the reference has no button');
+assert.match(guide, /<link rel="alternate" type="text\/markdown" href="\/tea\/guides\/a-good-cup\.md">/, 'the head of a guide does not name its text');
+assert.match(guide, /customElements\.define\(`copy-for-agent`|<script type="module" src="[^"]*CopyForAgent/, 'the button has no script');
+assert.match(page('api/tea/functions/brew.md'), /^# brew\(\)\n\nFrom the docs of tea: https:\/\/tea\.example\/tea\/api\/tea\/functions\/brew\/\n\nFunction from `tea`\n/);
+assert.match(page('features/make-a-cup.md'), /\n\*\*3 more options\*\*\n/, 'the text of a card has lost its other options');
+assert.doesNotMatch(page('404.html'), /copy-for-agent/);
 
 // Astro keeps a finished guide, and its links must be the ones of the names that there are now. `index` is a hard name for a page.
 appendFileSync(join(dir, 'library/tea.ts'), '\n/** Pours. */\nexport function pour(): void {}\n/** All teas. */\nexport function index(): void {}\n');
