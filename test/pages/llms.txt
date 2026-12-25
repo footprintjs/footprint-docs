@@ -1,0 +1,18 @@
+# tea
+
+> Makes tea: hot water, leaves and time.
+
+## Features
+
+- [Make a cup](https://tea.example/tea/features/make-a-cup.md)
+
+## Other pages
+
+- [A good cup](https://tea.example/tea/guides/a-good-cup.md): Hot water, and time.
+- [Later](https://tea.example/tea/guides/later.md)
+- [Each part](https://tea.example/tea/guides/parts.md): Everything that a page of Starlight can have.
+- [tea](https://tea.example/tea/index.md): Makes tea.
+
+## The names of the library
+
+- [Every name](https://tea.example/tea/api/llms.txt): One line about each, with a link to its text.

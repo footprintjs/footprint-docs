@@ -33,7 +33,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npx --yes publint@0.3.25 --strict
-      - run: npx --yes @arethetypeswrong/cli@0.18.5 --pack . --profile esm-only --exclude-entrypoints ./starlight/Card.astro ./reference.css
+      - run: npx --yes @arethetypeswrong/cli@0.18.5 --pack . --profile esm-only --exclude-entrypoints ./starlight/Card.astro ./starlight/CopyForAgent.astro ./reference.css
   example:
     name: The example, from the packed files
     runs-on: ubuntu-24.04

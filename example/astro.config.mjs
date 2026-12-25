@@ -1,9 +1,11 @@
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import { typedocAddresses } from 'footprint-docs';
-import { referencePages } from 'footprint-docs/starlight';
+import { pageTexts, referencePages } from 'footprint-docs/starlight';
 import { dot } from 'footprint-docs/starlight/menu';
 import { DOORS, reference } from './site/reference.ts';
+
+const about = 'Makes tea: hot water, leaves and time.';
 
 export default defineConfig({
   srcDir: 'site',
@@ -12,8 +14,12 @@ export default defineConfig({
   integrations: [
     // `moved` is only for a site that had TypeDoc's own pages before.
     referencePages({ reference, moved: typedocAddresses }),
+    // The text of each page, for an AI agent. The button is in PageTitle.astro.
+    pageTexts({ reference, about }),
     starlight({
       title: 'tea',
+      description: about,
+      components: { PageTitle: './site/components/PageTitle.astro' },
       routeMiddleware: ['footprint-docs/starlight/menu', './site/guides.ts'],
       // The reference has many pages. So a long page and a word in a title do not count for more by themselves.
       pagefind: { ranking: { pageLength: 0.3, metaWeights: { title: 0 } } },

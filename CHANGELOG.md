@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `footprint-docs/starlight/CopyForAgent.astro`: a button that copies the page as Markdown, for an AI agent.
+- `pageTexts()` in `footprint-docs/starlight`: writes that text for every page with the button, and an `llms.txt` for the whole site. A guide whose text would not say the same as its page stops the build.
+- With `pageTexts()`, the text of a page of the reference begins with its title and its address, and ends with the address of `llms.txt`.
+
 ## 0.1.0
 
 The first version. It was a part of the footprintjs website before.

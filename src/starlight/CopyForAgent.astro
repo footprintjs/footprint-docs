@@ -1,0 +1,100 @@
+---
+/**
+ * A button that copies the text of its page, for an AI agent. Put it into the title of the page, or beside a title of your own.
+ * `pageTexts()` writes the texts. Without a script, and where a browser has no clipboard, there is a link to the text.
+ */
+import { textAt } from '../text/address.js';
+
+interface Props {
+  label?: string;
+  copied?: string;
+  /** In place of the button, when nothing could be copied. */
+  failed?: string;
+  /** In place of the button, when there is no clipboard. */
+  link?: string;
+  class?: string;
+}
+const {
+  label = 'Copy for your agent', copied = 'Copied. Paste it to your agent', failed = 'It was not copied. Open the text', link = 'This page as plain text, for your agent',
+  class: name,
+} = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/*$/, '/');
+const page = Astro.url.pathname.replace(/\/*$/, '/');
+const text = textAt(page, base);
+/** The page for a lost visitor says nothing that an agent needs. */
+const isLost = page === `${base}404/`;
+---
+
+{!isLost && <Fragment>
+<copy-for-agent class:list={['copy-for-agent', name]} data-copied={copied} data-failed={failed} data-pagefind-ignore>
+  <a href={text} type="text/markdown">{link}</a>
+  <button type="button" hidden>
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 9h10v11H9zM15 9V4H5v11h4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"></path></svg>
+    <span>{label}</span>
+  </button>
+  <span role="status"></span>
+</copy-for-agent>
+{/* At once, so that nobody sees the link turn into the button. */}
+<script is:inline>
+  if (navigator.clipboard) for (const one of document.currentScript.previousElementSibling.children) one.hidden = one.localName === 'a';
+</script>
+</Fragment>}
+<script>
+  import './copy.js';
+</script>
+
+<style>
+  .copy-for-agent {
+    position: relative;
+    display: block;
+    margin-block: 0.75rem 0;
+  }
+  .copy-for-agent :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+    min-height: 2.25rem;
+    margin: 0;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--sl-color-text);
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    line-height: 1.4;
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .copy-for-agent :is(a, button):hover {
+    border-color: var(--sl-color-gray-3);
+  }
+  .copy-for-agent [hidden] {
+    display: none;
+  }
+  .copy-for-agent svg {
+    flex: none;
+  }
+  /* It is only heard: the button shows the same words. */
+  .copy-for-agent [role='status'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* A finger needs more room than the point of a mouse. */
+  @media (pointer: coarse) {
+    .copy-for-agent :is(a, button) {
+      min-height: 2.75rem;
+    }
+  }
+  @media print {
+    .copy-for-agent {
+      display: none;
+    }
+  }
+</style>

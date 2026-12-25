@@ -1,0 +1,131 @@
+---
+title: Each part
+description: Everything that a page of Starlight can have.
+---
+
+import { Aside, Badge, Card, CardGrid, FileTree, Icon, LinkButton, LinkCard, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
+
+Words with **weight**, *stress*, ~~a mistake~~, `code`, a [link](/tea/guides/a-good-cup/), a [place on this page](#a-table) and
+an address: https://tea.example/shop. A < B & C, snake_case, 2 * 3 * 4, and `a | b`. Read the note.[^1] <Badge text="New" />
+
+## Blocks of `code`
+
+```ts title="cup.ts" {2} ins={3} "brew"
+import { brew } from 'tea';
+
+const cup = brew({ leaves: 2 }); // `hot`
+	if (cup) drink(cup);
+
+// <main> ends here & now
+```
+
+```sh
+# a comment
+npm install tea
+```
+
+````md
+```js
+const inside = true;
+```
+````
+
+```
+no language
+```
+
+- In a list:
+
+  ```js
+  brew();
+  ```
+
+## A table
+
+| Name | What it is | Count |
+|:--|:-:|--:|
+| `a \| b` | One of **two** | 1 |
+| [brew](/tea/api/tea/functions/brew/) | | 2<br />3 |
+
+## Parts of Starlight
+
+:::note
+Hot water.
+:::
+
+:::caution[Look out]
+It is **hot**.
+
+- Very.
+:::
+
+<Aside type="tip">From a component.</Aside>
+
+<Tabs>
+  <TabItem label="npm" icon="seti:npm">
+
+```sh
+npm install tea
+```
+
+  </TabItem>
+  <TabItem label="pnpm">Then `pnpm add tea`.</TabItem>
+</Tabs>
+
+<Steps>
+1. Heat the water.
+
+   Not too hot.
+2. Wait.
+</Steps>
+
+<CardGrid>
+  <Card title="Green" icon="star">For the morning.</Card>
+  <LinkCard title="A good cup" description="Hot water, and time." href="/tea/guides/a-good-cup/" />
+  <LinkCard title="The names" href="/tea/api/" />
+</CardGrid>
+
+<FileTree>
+- src/
+  - **tea.ts** the main door
+  - kettle/
+    - boil.ts
+- package.json
+- …
+</FileTree>
+
+<LinkButton href="/tea/api/">All names</LinkButton>
+
+<details>
+<summary>How long?</summary>
+
+Four minutes.
+
+</details>
+
+- [x] Water
+- [ ] Leaves
+
+<dl>
+  <dt>Leaf</dt>
+  <dt>Bud</dt>
+  <dd>It has the taste.</dd>
+  <dt>Water</dt>
+  <dd><p>It has the heat.</p><p>Ninety degrees.</p></dd>
+</dl>
+
+## Pictures
+
+![A cup](https://tea.example/cup.png)
+
+<div role="img" aria-label="Steam over a cup"><span>~</span></div>
+<svg viewBox="0 0 1 1" aria-hidden="true"><text>noise</text></svg>
+<svg role="img" viewBox="0 0 1 1"><title>A leaf</title><text>noise</text></svg>
+
+E = mc<sup>2</sup>, H<sub>2</sub>O, <kbd>Enter</kbd>, <q>said</q> and <mark>marked</mark>.
+
+> Somebody said it.
+
+---
+
+[^1]: The note.
