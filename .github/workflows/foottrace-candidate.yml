@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   candidate:
-    uses: footprintjs/agentfootprint/.github/workflows/foottrace-candidate.yml@d8212d1f6f3732db8ce416259d10c3600001cd68
+    uses: footprintjs/agentfootprint/.github/workflows/foottrace-candidate.yml@263df1cd01cedc355d00f78197e4d198f8a01cce
     with:
-      runner: d8212d1f6f3732db8ce416259d10c3600001cd68
+      runner: 263df1cd01cedc355d00f78197e4d198f8a01cce
       reader: 5.0.0-rc.1
